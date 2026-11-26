@@ -1,0 +1,55 @@
+{
+  "gate": {
+    "raw": {
+      "noise_floor_val_vs_test": 0.07513956725597382,
+      "noise_floor_ci95": [
+        0.05531441066414118,
+        0.1023783531039953
+      ],
+      "ddpm_vs_test": 0.049575626850128174,
+      "ddpm_ci95_seed0": [
+        0.03976744366809726,
+        0.06698169037699699
+      ],
+      "passes": true
+    },
+    "anom": {
+      "noise_floor_val_vs_test": 0.09188725054264069,
+      "noise_floor_ci95": [
+        0.06974427942186594,
+        0.1193000953644514
+      ],
+      "ddpm_vs_test": 0.04591364040970802,
+      "ddpm_ci95_seed0": [
+        0.03740269904956221,
+        0.06319423839449882
+      ],
+      "passes": true
+    }
+  },
+  "nearest_train_rmse": {
+    "ddpm": {
+      "median": 0.1736331284046173,
+      "frac_below_0p01": 0.0
+    },
+    "real_val": {
+      "median": 0.17460794746875763,
+      "frac_below_0p01": 0.0
+    },
+    "real_test": {
+      "median": 0.1956351101398468,
+      "frac_below_0p01": 0.0
+    }
+  },
+  "ddpm_frac_values_below_minus_1p02": 0.030278523763020832,
+  "outage_windows": {
+    "train": 0,
+    "val": 0,
+    "test": 0
+  },
+  "window_counts": {
+    "train": 451,
+    "val": 190,
+    "test": 167
+  }
+}
