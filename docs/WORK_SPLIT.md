@@ -9,21 +9,35 @@ This is a proposal. Yixin has the starter work (part A), which is built. The rem
 | C. Ablation and ramp-aware schedule | Ziteng | Props. 3 and 4, Algorithm 1 | `I(B)`, ramp-aware schedules |
 | D. Final comparison and report assembly | Savva | "Evaluation" in 2.3 | uniform vs ramp-aware test comparison, merged report |
 
-B and C can both start now from `checkpoints/baseline.pt`. Only the final comparison (D) waits for C.
+B and C can both start now from `checkpoints/no_outages.pt`. Only the final comparison (D) waits for C.
 
-## Settle these first (all three)
+## Setup decision
 
-The baseline [fails the report's pre-ablation check](../README.md#read-this-before-running-ablations). B and C can write and test code now, but should not produce final numbers until the team decides:
+Savva and Ziteng: please confirm this before producing final numbers.
 
-1. **Zero-power windows:** keep or drop the Plant 2 ones. Dropping them means switching to `checkpoints/no_outages.pt` and `build_dataset(drop_outages=True)`.
-2. **Clipping:** keep unclipped DDIM (eq. 4) or pass `clip_x0=(-1, 1)` to `ddim_sample`. With `baseline.pt`, at least 1.4% of unclipped uniform DDIM windows diverge (7% or more with `no_outages.pt`), which can distort a top-5% metric. Clipping removed this in both models. The [four-setup comparison](../README.md#all-four-setups) suggests dropping the windows **and** clipping, with the 50-step base schedule.
-3. **Reading `I(B)`:** the training tail is heavier than the validation and test tails. Fewer steps thin the generated tail, so a schedule can score better on validation without being closer to the learned distribution. Consider also reporting `I(B)` against training days.
+| Choice | Decision |
+|---|---|
+| Zero-power windows | Remove them: `build_dataset(drop_outages=True)` |
+| Shared checkpoint | `checkpoints/no_outages.pt` |
+| Sampling | Clip x̂0: `ddim_sample(..., clip_x0=(-1, 1))` |
+| Base schedule | `uniform_schedule(50)` |
+| Timestep importance | `I(B)` on validation days chooses the schedule. Also report `I(B)` against training days |
 
-Rerun the pre-ablation check for whatever setup you choose, and report the answer even if it still fails.
+Why, with the numbers in the [four-setup comparison](../README.md#all-four-setups):
+- Full DDPM passes the report's pre-ablation check without the windows (raw test `D_ramp` 0.050 against 0.075 for real validation days) and fails it with them (0.101 against 0.059). DDPM here is not clipped.
+- Clipping removed every out-of-range window. Without it, about 7% or more of DDIM windows diverge once the windows are removed.
+- At 50 steps this setup scores 0.065 on test and 0.090 on validation.
+
+Limits to state in the report:
+- Removing the windows and clipping both depart from the written method.
+- Validation alone does not pick this setup: keeping the windows with clipping scores 0.076 at 50 steps, on a different set of days.
+- With 5 validation and 5 test days, differences may not hold when whole days are resampled.
+- The zero-power stretches look like outages or curtailment, but the dataset does not confirm it.
+- The training tail is still heavier than the validation and test tails, so fewer steps can look better only because they thin the tail.
 
 ## Rules for everyone
 
-1. **Use the committed checkpoint.** Do not retrain or overwrite `checkpoints/baseline.pt` unless all three agree, because every number depends on it.
+1. **Use the committed checkpoint.** Do not retrain or overwrite `checkpoints/no_outages.pt` unless all three agree, because every number depends on it.
 2. **Do not tune on test days.** Make every choice on validation days. Test days are for final reporting. The baseline tables already show test numbers, so do not pick settings from them.
 3. **Share `src/`.** Use `ramps`, `tail_w1`, `cvar`, `ddim_sample` and `initial_noise` as they are. If you need to change one, open a PR and tell the others.
 4. **Seeds.** Baseline tables use noise seeds 0-2. Use 100-109 for ablation, 200-209 for choosing λ, and 300-309 for the final test comparison.
@@ -41,12 +55,12 @@ from src.diffusion import (ddim_sample, get_device, initial_noise, load_checkpoi
 from src.metrics import cvar, ramps, tail_w1
 
 device = get_device()
-ds = build_dataset()
-model = load_checkpoint("checkpoints/baseline.pt", device)
+ds = build_dataset(drop_outages=True)
+model = load_checkpoint("checkpoints/no_outages.pt", device)
 
 x_T = initial_noise(2048, seed=100)
 tau = uniform_schedule(50)
-gen = ddim_sample(model, x_T, tau, device).numpy()
+gen = ddim_sample(model, x_T, tau, device, clip_x0=(-1, 1)).numpy()
 d = tail_w1(ramps(gen, ds.daytime), ramps(ds.x["val"], ds.daytime))
 ```
 
@@ -60,14 +74,14 @@ d = tail_w1(ramps(gen, ds.daytime), ramps(ds.x["val"], ds.daytime))
 **Done:** preprocessing, chronological split, model, training, DDPM and DDIM samplers, metrics, uniform-schedule baseline, the full-DDPM check, and the zero-power-window and clipping study ([results](../results/)).
 
 **Handover:**
-1. Walk Savva and Ziteng through the baseline and the findings in the README, and join the setup decision above.
+1. Walk Savva and Ziteng through the baseline, the findings in the README and the setup decision above.
 2. Write the report's experimental setup and baseline sections (2.1 and 2.2).
 
 ## B. Denoising-trajectory analysis (Savva)
 
 **Goal:** show at which noise levels the extreme-ramp content of the denoised estimate x̂0 appears.
 
-1. Create `scripts/trajectory.py`. Run `ddim_sample` with `uniform_schedule(1000)` and a callback that stores `x0_hat` about every 10 steps. Use 2048 samples from at least 3 seeds.
+1. Create `scripts/trajectory.py`. Run `ddim_sample` with `clip_x0=(-1, 1)`, `uniform_schedule(1000)` and a callback that stores `x0_hat` about every 10 steps. Use 2048 samples from at least 3 seeds.
 2. At each stored t, compute p95, p99, CVaR95 and CVaR99 of `ramps(x0_hat, ...)`, both raw and anomalous.
 3. Plot each statistic against t, and also against ς_t on a log axis (`SIGMA[t]` in `src/diffusion.py`). Draw the real validation values as horizontal lines.
 4. **Proposition 2:** with an exact denoiser, CVaR does not decrease as t goes down to 0. Report every place the learned trajectory violates this by more than the seed-to-seed spread. A violation points to model or discretization error. Quantiles are allowed to be non-monotone.
@@ -107,14 +121,14 @@ d = tail_w1(ramps(gen, ds.daytime), ramps(ds.x["val"], ds.daytime))
 
 The script, `scripts/final_eval.py`, is already written. It was dry-run on validation days with placeholder schedules only, so there are no ramp-aware results yet.
 
-1. When C's files are in `results/schedules/`, check them on validation, then run the test comparison once. Add `--ckpt checkpoints/no_outages.pt --clip` if the team adopts the suggested setup:
+1. When C's files are in `results/schedules/`, check them on validation, then run the test comparison once. Keep both `--ckpt` and `--clip`; the script's defaults are the old setup:
 
 ```bash
-python -m scripts.final_eval --split val
+python -m scripts.final_eval --split val --ckpt checkpoints/no_outages.pt --clip
 ```
 
 ```bash
-python -m scripts.final_eval --split test
+python -m scripts.final_eval --split test --ckpt checkpoints/no_outages.pt --clip
 ```
 
 2. It writes `table.md`, `summary.csv`, `per_seed.csv` and `differences.json` to `results/final_<split>/`. For every file in the schedule folder it runs uniform and that schedule with the same noise (seeds 300-309) and reports paired bootstrap intervals for the `D_ramp` difference, resampling real windows and, separately, whole real days. Generated windows are resampled as windows in both.
@@ -127,7 +141,7 @@ python -m scripts.final_eval --split test
 
 | Step | Yixin | Savva | Ziteng |
 |---|---|---|---|
-| 1 | Hand over the baseline, all settle the setup | Setup, DDIM-1000 trajectories | Setup, block ablation |
+| 1 | Hand over the baseline, all confirm the setup | Setup, DDIM-1000 trajectories | Setup, block ablation |
 | 2 | Write setup and baseline sections | CVaR and quantile analysis, Prop. 1 overlay, time of day | Prop. 3 predictor, Algorithm 1, λ selection |
 | 3 | Review teammates' PRs | Run the final comparison, compare Prop. 1 with `I(B)` | Hand schedules to Savva, write up |
 | 4 | Everyone: figures and slides | Merge the report | |

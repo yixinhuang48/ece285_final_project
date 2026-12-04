@@ -165,7 +165,7 @@ The same against **validation** days, which is what choices should be based on:
 - Clipping removed every out-of-range window in both models. Without clipping, the no-outage model had 7-14%.
 - With windows removed and clipping on, `D_ramp` against training days falls steadily as steps increase, to 0.037 at 100 steps and 0.014 at 1000 ([clip_check.csv](results/no_outages/clip_check.csv), [clip_check_1000.csv](results/no_outages/clip_check_1000.csv)). On validation and test it is lowest at 20-50 steps, because the training tail is still heavier (p99 0.97, against 0.78 on validation and 0.83 on test).
 
-**Suggested setup:** remove the zero-power windows, clip, and keep the report's 50-step base schedule. The reasons are that full DDPM passes the pre-ablation check only without those windows, and that clipping stops the divergence. Validation `D_ramp` alone does not settle it: at 50 steps, keeping the windows with clipping scores lower (0.076 against 0.090), on a different set of days. This suggestion needs the team's agreement, and the report must state both changes.
+**Chosen setup** (see [the work split](docs/WORK_SPLIT.md#setup-decision)): remove the zero-power windows, clip, and keep the report's 50-step base schedule. The reasons are that full DDPM passes the pre-ablation check only without those windows, and that clipping stops the divergence. Validation `D_ramp` alone does not settle it: at 50 steps, keeping the windows with clipping scores lower (0.076 against 0.090), on a different set of days. Savva and Ziteng still need to confirm it, and the report must state both changes.
 
 **5. Pooled `D_ramp` is not enough on its own.** A multivariate Gaussian fitted to training windows scores much better on test than the diffusion model, even better than real validation days. `D_ramp` pools ramps over all times and ignores how they are arranged within a day. Always show it with the other metrics and sample plots.
 
@@ -173,11 +173,13 @@ The same against **validation** days, which is what choices should be based on:
 
 Generated night-time values also jitter slightly around zero power, including slightly negative power.
 
-## Decisions for the team
+## Setup decision
 
-1. Keep or drop the zero-power windows.
-2. Keep eq. (4) as written, or clip x̂0.
-3. Whether to measure `I(B)` only against validation days as in the report, or also against training days to separate model fidelity from the shift between splits.
+1. Remove the zero-power windows and use `checkpoints/no_outages.pt`.
+2. Clip x̂0 to [-1, 1] in DDIM.
+3. Choose schedules with `I(B)` on validation days, and also report `I(B)` against training days.
+
+The baseline table above is for the original setup (windows kept, no clipping). Details and limits are in [the work split](docs/WORK_SPLIT.md#setup-decision).
 
 ## Layout
 
@@ -185,7 +187,7 @@ Generated night-time values also jitter slightly around zero power, including sl
 src/                  data.py, model.py, diffusion.py, metrics.py
 scripts/              train.py, evaluate.py, clip_check.py, final_eval.py
 tests/                sampler and metric checks, including the Prop. 3 identity
-checkpoints/          baseline.pt (shared), no_outages.pt
+checkpoints/          no_outages.pt (shared), baseline.pt (original setup)
 results/              tables, figures, checks, training logs
 docs/WORK_SPLIT.md
 ```
