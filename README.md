@@ -56,6 +56,10 @@ python -m scripts.clip_check
 python -m scripts.clip_check --ckpt checkpoints/no_outages.pt --out results/no_outages/clip_check.csv --steps 5 10 20 25 50 100
 ```
 
+```bash
+python -m scripts.clip_check --ckpt checkpoints/no_outages.pt --out results/no_outages/clip_check_1000.csv --steps 1000
+```
+
 Retraining on different hardware or library versions may not give identical weights.
 
 ## Setup choices
@@ -142,6 +146,7 @@ Raw `D_ramp` of uniform DDIM against **test** days, mean over 3 seeds:
 | 25 | 0.089 | 0.075 | 0.326 | 0.062 |
 | 50 | 0.110 | 0.084 | 0.336 | 0.065 |
 | 100 | 0.137 | 0.103 | 0.326 | 0.078 |
+| 1000 | 0.165 | 0.130 | 0.329 | 0.105 |
 | Real val days | 0.059 | 0.059 | 0.075 | 0.075 |
 
 The same against **validation** days, which is what choices should be based on:
@@ -154,11 +159,11 @@ The same against **validation** days, which is what choices should be based on:
 | 25 | 0.052 | 0.026 | 0.362 | 0.032 |
 | 50 | 0.113 | 0.076 | 0.373 | 0.090 |
 | 100 | 0.146 | 0.110 | 0.363 | 0.113 |
+| 1000 | 0.173 | 0.139 | 0.365 | 0.142 |
 
 - "Keep" and "remove" use different models and different validation and test windows, so compare across them with caution. Clip against no clip within one model is a direct comparison.
 - Clipping removed every out-of-range window in both models. Without clipping, the no-outage model had 7-14%.
-- With windows removed and clipping on, `D_ramp` against training days falls steadily as steps increase, to 0.037 at 100 steps ([results/no_outages/clip_check.csv](results/no_outages/clip_check.csv)). On validation and test it is lowest at 20-50 steps, because the training tail is still heavier (p99 0.97, against 0.78 on validation and 0.83 on test).
-- 1000-step results are not included for the no-outage model.
+- With windows removed and clipping on, `D_ramp` against training days falls steadily as steps increase, to 0.037 at 100 steps and 0.014 at 1000 ([clip_check.csv](results/no_outages/clip_check.csv), [clip_check_1000.csv](results/no_outages/clip_check_1000.csv)). On validation and test it is lowest at 20-50 steps, because the training tail is still heavier (p99 0.97, against 0.78 on validation and 0.83 on test).
 
 **Suggested setup:** remove the zero-power windows, clip, and keep the report's 50-step base schedule. The reasons are that full DDPM passes the pre-ablation check only without those windows, and that clipping stops the divergence. Validation `D_ramp` alone does not settle it: at 50 steps, keeping the windows with clipping scores lower (0.076 against 0.090), on a different set of days. This suggestion needs the team's agreement, and the report must state both changes.
 
