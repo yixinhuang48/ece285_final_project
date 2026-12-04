@@ -15,7 +15,7 @@ B and C can both start now from `checkpoints/baseline.pt`. Only A's final compar
 The baseline [fails the report's pre-ablation check](../README.md#read-this-before-running-ablations). B and C can write and test code now, but should not produce final numbers until the team decides:
 
 1. **Zero-power windows:** keep or drop the Plant 2 ones. Dropping them means switching to `checkpoints/no_outages.pt` and `build_dataset(drop_outages=True)`.
-2. **Clipping:** keep unclipped DDIM (eq. 4) or pass `clip_x0=(-1, 1)` to `ddim_sample`. With `baseline.pt`, at least 1.4% of unclipped uniform DDIM windows diverge, which can distort a top-5% metric. Clipping has only been tested on `baseline.pt`. If you drop the windows, first run `python -m scripts.clip_check --ckpt checkpoints/no_outages.pt --out results/no_outages/clip_check.csv`.
+2. **Clipping:** keep unclipped DDIM (eq. 4) or pass `clip_x0=(-1, 1)` to `ddim_sample`. With `baseline.pt`, at least 1.4% of unclipped uniform DDIM windows diverge (7% or more with `no_outages.pt`), which can distort a top-5% metric. Clipping removed this in both models. The [four-setup comparison](../README.md#all-four-setups) suggests dropping the windows **and** clipping, with the 50-step base schedule.
 3. **Reading `I(B)`:** the training tail is heavier than the validation and test tails. Fewer steps thin the generated tail, so a schedule can score better on validation without being closer to the learned distribution. Consider also reporting `I(B)` against training days.
 
 Rerun the pre-ablation check for whatever setup you choose, and report the answer even if it still fails.

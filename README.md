@@ -52,6 +52,10 @@ python -m scripts.evaluate --ckpt checkpoints/no_outages.pt --out results/no_out
 python -m scripts.clip_check
 ```
 
+```bash
+python -m scripts.clip_check --ckpt checkpoints/no_outages.pt --out results/no_outages/clip_check.csv --steps 5 10 20 25 50 100
+```
+
 Retraining on different hardware or library versions may not give identical weights.
 
 ## Setup choices
@@ -124,7 +128,39 @@ Clipping x̂0 to [-1, 1] and recomputing ε (`clip_x0=(-1, 1)` in `ddim_sample`)
 | 100 | 0.137 | 0.103 | 1.051 | 1.009 |
 | 1000 | 0.165 | 0.130 | 1.081 | 1.041 |
 
-With clipping, fewer steps still thin the tail, so the effect in point 2 remains. Clipping departs from eq. (4), so using it is a team decision and the report must say so. Proposition 3's identity is algebraic and still holds if `g_k` is the recomputed ε. Clipping also changes the denoiser, which matters when interpreting Proposition 2. It was not tested on the no-outage model.
+With clipping, fewer steps still thin the tail, so the effect in point 2 remains. Clipping departs from eq. (4), so using it is a team decision and the report must say so. Proposition 3's identity is algebraic and still holds if `g_k` is the recomputed ε. Clipping also changes the denoiser, which matters when interpreting Proposition 2.
+
+### All four setups
+
+Raw `D_ramp` of uniform DDIM against **test** days, mean over 3 seeds:
+
+| Steps | Keep windows, no clip | Keep windows, clip | Remove windows, no clip | Remove windows, clip |
+|---|---|---|---|---|
+| 5 | 0.255 | 0.326 | 0.723 | 0.262 |
+| 10 | 0.142 | 0.156 | 0.390 | 0.152 |
+| 20 | 0.090 | 0.083 | 0.293 | 0.082 |
+| 25 | 0.089 | 0.075 | 0.326 | 0.062 |
+| 50 | 0.110 | 0.084 | 0.336 | 0.065 |
+| 100 | 0.137 | 0.103 | 0.326 | 0.078 |
+| Real val days | 0.059 | 0.059 | 0.075 | 0.075 |
+
+The same against **validation** days, which is what choices should be based on:
+
+| Steps | Keep windows, no clip | Keep windows, clip | Remove windows, no clip | Remove windows, clip |
+|---|---|---|---|---|
+| 5 | 0.204 | 0.317 | 0.754 | 0.225 |
+| 10 | 0.098 | 0.143 | 0.419 | 0.107 |
+| 20 | 0.042 | 0.032 | 0.329 | 0.019 |
+| 25 | 0.052 | 0.026 | 0.362 | 0.032 |
+| 50 | 0.113 | 0.076 | 0.373 | 0.090 |
+| 100 | 0.146 | 0.110 | 0.363 | 0.113 |
+
+- "Keep" and "remove" use different models and different validation and test windows, so compare across them with caution. Clip against no clip within one model is a direct comparison.
+- Clipping removed every out-of-range window in both models. Without clipping, the no-outage model had 7-14%.
+- With windows removed and clipping on, `D_ramp` against training days falls steadily as steps increase, to 0.037 at 100 steps ([results/no_outages/clip_check.csv](results/no_outages/clip_check.csv)). On validation and test it is lowest at 20-50 steps, because the training tail is still heavier (p99 0.97, against 0.78 on validation and 0.83 on test).
+- 1000-step results are not included for the no-outage model.
+
+**Suggested setup:** remove the zero-power windows, clip, and keep the report's 50-step base schedule. The reasons are that full DDPM passes the pre-ablation check only without those windows, and that clipping stops the divergence. Validation `D_ramp` alone does not settle it: at 50 steps, keeping the windows with clipping scores lower (0.076 against 0.090), on a different set of days. This suggestion needs the team's agreement, and the report must state both changes.
 
 **5. Pooled `D_ramp` is not enough on its own.** A multivariate Gaussian fitted to training windows scores much better on test than the diffusion model, even better than real validation days. `D_ramp` pools ramps over all times and ignores how they are arranged within a day. Always show it with the other metrics and sample plots.
 
