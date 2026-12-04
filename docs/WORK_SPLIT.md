@@ -35,6 +35,29 @@ Limits to state in the report:
 - The zero-power stretches look like outages or curtailment, but the dataset does not confirm it.
 - The training tail is still heavier than the validation and test tails, so fewer steps can look better only because they thin the tail.
 
+## Report sections
+
+The report is [report/report.tex](../report/report.tex) in the NeurIPS preprint style ([compiled PDF](../report/report.pdf)). The midterm text and the baseline results are already filled in. Red `TODO` notes mark what is missing.
+
+| Report section | Writer | Status |
+|---|---|---|
+| Abstract, 1 Introduction, 2 Related Work and Novelty | Yixin | drafted; Savva adds the final results sentence to the abstract with Ziteng |
+| 3.1 Data, 3.2 Model and sampling | Yixin | drafted |
+| 3.3 Importance and schedules, Propositions 3 and 4 | Ziteng | midterm text in place; check it against your implementation |
+| Propositions 1 and 2 | Savva | midterm text in place; check it against your analysis |
+| 4.1 Setup, 4.2 Baseline results | Yixin | drafted |
+| 4.3 Denoising trajectory analysis | Savva | **to write** |
+| 4.4 Timestep ablation | Ziteng | **to write** |
+| 4.5 Schedules: construction | Ziteng | **to write** |
+| 4.5 Schedules: final comparison | Savva | **to write** |
+| 5 Limitations | all | drafted; add yours |
+| 6 Conclusion | Savva | **to write** |
+| Author contributions | each | add your own |
+
+The midterm feedback asked to clarify the novelty and add more comprehensive evaluation and insightful analysis. In your sections: say how your result differs from what DDIM or schedule optimization already shows, report seed spread and day-level intervals, report more than one metric (see Table 5 in the report), and explain *why* a result happens, including null results.
+
+Compile with `cd report && tectonic report.tex`, or upload the `report/` folder to Overleaf.
+
 ## Rules for everyone
 
 1. **Use the committed checkpoint.** Do not retrain or overwrite `checkpoints/no_outages.pt` unless all three agree, because every number depends on it.
@@ -75,7 +98,7 @@ d = tail_w1(ramps(gen, ds.daytime), ramps(ds.x["val"], ds.daytime))
 
 **Handover:**
 1. Walk Savva and Ziteng through the baseline, the findings in the README and the setup decision above.
-2. Write the report's experimental setup and baseline sections (2.1 and 2.2).
+2. Review the drafted report sections listed above for your part.
 
 ## B. Denoising-trajectory analysis (Savva)
 
@@ -133,7 +156,7 @@ python -m scripts.final_eval --split test --ckpt checkpoints/no_outages.pt --cli
 
 2. It writes `table.md`, `summary.csv`, `per_seed.csv` and `differences.json` to `results/final_<split>/`. For every file in the schedule folder it runs uniform and that schedule with the same noise (seeds 300-309) and reports paired bootstrap intervals for the `D_ramp` difference, resampling real windows and, separately, whole real days. Generated windows are resampled as windows in both.
 3. **Expect wide day-level intervals.** There are only 5 validation and 5 test days. In the dry run (S = 10, validation, no-outage model, clipped, 200 replicates), a raw `D_ramp` difference of 0.072 had a window-level interval of [0.015, 0.115] and a day-level interval of [-0.137, 0.136]. Report both, and do not claim a day-level win that the interval does not support.
-4. Write the "Evaluation" part of 2.3 and merge everyone's sections into the report.
+4. Write your report sections listed above and merge everyone's into `report/report.tex`.
 
 **Done when:** one table compares uniform and ramp-aware at every budget, with intervals, and one script reproduces it.
 
@@ -142,6 +165,6 @@ python -m scripts.final_eval --split test --ckpt checkpoints/no_outages.pt --cli
 | Step | Yixin | Savva | Ziteng |
 |---|---|---|---|
 | 1 | Hand over the baseline, all confirm the setup | Setup, DDIM-1000 trajectories | Setup, block ablation |
-| 2 | Write setup and baseline sections | CVaR and quantile analysis, Prop. 1 overlay, time of day | Prop. 3 predictor, Algorithm 1, λ selection |
+| 2 | Review the drafted report sections | CVaR and quantile analysis, Prop. 1 overlay, time of day | Prop. 3 predictor, Algorithm 1, λ selection |
 | 3 | Review teammates' PRs | Run the final comparison, compare Prop. 1 with `I(B)` | Hand schedules to Savva, write up |
 | 4 | Everyone: figures and slides | Merge the report | |

@@ -42,6 +42,7 @@ def main():
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--steps", type=int, nargs="+", default=[5, 10, 20, 25, 50, 100, 1000])
     ap.add_argument("--out", default="results")
+    ap.add_argument("--clip", action="store_true")
     args = ap.parse_args()
 
     out = ROOT / args.out
@@ -68,7 +69,8 @@ def main():
             if method == "DDPM":
                 gen = ddpm_sample(model, x_T, seed, device).numpy()
             else:
-                gen = ddim_sample(model, x_T, uniform_schedule(S), device).numpy()
+                gen = ddim_sample(model, x_T, uniform_schedule(S), device,
+                                  clip_x0=(-1.0, 1.0) if args.clip else None).numpy()
             np.save(out / "samples" / f"{method}_{S}_seed{seed}.npy", gen)
             samples.setdefault((method, S), gen)
             record(method, S, seed, gen)
@@ -126,7 +128,7 @@ def main():
                          ("real_val", nn_dist(ds.x["val"])),
                          ("real_test", nn_dist(ds.x["test"])))}
     g = samples[("DDPM", T)]
-    checks = dict(gate=gate, nearest_train_rmse=memo,
+    checks = dict(ddim_clipped=args.clip, gate=gate, nearest_train_rmse=memo,
                   ddpm_frac_values_below_minus_1p02=float(np.mean(g < -1.02)),
                   outage_windows={s: int(outage_mask((ds.x[s] + 1) / 2).sum()) for s in ds.x},
                   window_counts={s: len(ds.x[s]) for s in ds.x})

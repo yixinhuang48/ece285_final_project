@@ -77,6 +77,35 @@ Retraining on different hardware or library versions may not give identical weig
 
 The split dates, daytime threshold, clock channels and training settings are not fixed by the report, so the final write-up should state them.
 
+## Chosen setup results
+
+Test days, mean over 3 seeds, windows removed, clipped DDIM (DDPM unclipped). Full tables: [results/chosen/](results/chosen/baseline_table.md).
+
+| Method | Steps | D_ramp raw | D_ramp anomalous | p95 error | p99 error | Power W1 | ACF error |
+|---|---|---|---|---|---|---|---|
+| DDPM | 1000 | 0.050 | 0.046 | 0.033 | 0.050 | 0.064 | 0.025 |
+| DDIM | 5 | 0.262 | 0.276 | 0.279 | 0.279 | 0.068 | 0.044 |
+| DDIM | 10 | 0.152 | 0.167 | 0.182 | 0.145 | 0.068 | 0.035 |
+| DDIM | 20 | 0.082 | 0.095 | 0.106 | 0.032 | 0.069 | 0.029 |
+| DDIM | 25 | 0.062 | 0.075 | 0.078 | 0.011 | 0.071 | 0.026 |
+| DDIM | 50 | 0.065 | 0.057 | 0.031 | 0.077 | 0.069 | 0.022 |
+| DDIM | 100 | 0.078 | 0.065 | 0.012 | 0.103 | 0.070 | 0.021 |
+| DDIM | 1000 | 0.105 | 0.091 | 0.013 | 0.135 | 0.070 | 0.019 |
+| Real val days | | 0.075 | 0.092 | 0.094 | 0.051 | 0.010 | 0.024 |
+| Gaussian fit | | 0.015 | 0.034 | 0.006 | 0.005 | 0.060 | 0.022 |
+
+Settings differ from the original setup below in: 808 windows (Plant 1: 424, Plant 2: 384), split 451 / 190 / 167, and a checkpoint selected at step 250, the first check, so the best point may be earlier.
+
+Within-day metrics and day-level intervals are in [results/chosen/diagnostics.csv](results/chosen/diagnostics.csv). The main caution: 25-step DDIM scores well on pooled `D_ramp`, yet 40% of its windows have no large ramp against 11% of real test days. The Gaussian baseline beats the listed diffusion samplers on the within-day ramp metrics too.
+
+```bash
+python -m scripts.evaluate --ckpt checkpoints/no_outages.pt --clip --out results/chosen
+```
+
+```bash
+python -m scripts.diagnostics
+```
+
 ## Baseline results
 
 `D_ramp` is the tail Wasserstein-1 distance of eq. (3), lower is better. Values are scored against **test** days, mean over 3 seeds. Full tables with standard deviations and validation scores are in [results/baseline_table.md](results/baseline_table.md).
@@ -179,15 +208,16 @@ Generated night-time values also jitter slightly around zero power, including sl
 2. Clip x̂0 to [-1, 1] in DDIM.
 3. Choose schedules with `I(B)` on validation days, and also report `I(B)` against training days.
 
-The baseline table above is for the original setup (windows kept, no clipping). Details and limits are in [the work split](docs/WORK_SPLIT.md#setup-decision).
+The "Baseline results" table is for the original setup (windows kept, no clipping). Details and limits are in [the work split](docs/WORK_SPLIT.md#setup-decision).
 
 ## Layout
 
 ```
 src/                  data.py, model.py, diffusion.py, metrics.py
-scripts/              train.py, evaluate.py, clip_check.py, final_eval.py
+scripts/              train.py, evaluate.py, clip_check.py, final_eval.py, diagnostics.py
 tests/                sampler and metric checks, including the Prop. 3 identity
 checkpoints/          no_outages.pt (shared), baseline.pt (original setup)
 results/              tables, figures, checks, training logs
 docs/WORK_SPLIT.md
+report/               NeurIPS-style report (report.tex, report.pdf)
 ```

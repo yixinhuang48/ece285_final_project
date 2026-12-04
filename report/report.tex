@@ -1,0 +1,273 @@
+\documentclass{article}
+\usepackage[preprint,nonatbib]{neurips_2025}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{float}
+
+\newtheorem{proposition}{Proposition}
+\newcommand{\todo}[2]{\par\noindent\textcolor{red}{\textbf{TODO (#1):} #2}\par}
+\newcommand{\Dr}{D_{\mathrm{ramp}}}
+\graphicspath{{figures/}}
+
+\title{Analyzing Diffusion Timestep Importance for Extreme Solar Power Events}
+\author{Savva Bogdanov, Yixin Huang, Ziteng Wang \\ University of California, San Diego \\ La Jolla, CA 92093}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Diffusion models have shown promising results for energy time-series generation, but sampling requires many sequential denoising steps. We study which denoising timesteps matter for preserving rapid and extreme variations in photovoltaic (PV) power, and whether that knowledge can guide a shorter sampling schedule. We train a lightweight 1-D diffusion model on 15-minute inverter-level data and evaluate the tail of its ramp distribution. Our baseline analysis shows that this question cannot be answered from a single tail metric: training days have a heavier ramp tail than later test days, so using fewer steps can appear to help by thinning the generated tail; deterministic DDIM diverges on part of the samples unless the denoised estimate is clipped; and a Gaussian fitted to the training windows scores better than the diffusion model on pooled ramp metrics. These findings shape how the timestep ablation must be controlled and interpreted.
+\todo{all}{Add one or two sentences with the ablation and ramp-aware schedule results.}
+\end{abstract}
+
+\section{Introduction}
+PV generation can rise or fall quickly, known as ramp events. We define ramp magnitude as $r_t=|P_t-P_{t-1}|$, where $P_t$ is PV power at time $t$; ramps above the 95th percentile of the empirical distribution are treated as extreme. Rapid fluctuations increase the uncertainty of renewable generation and make balancing supply and demand harder \cite{ellis}, so realistic scenario generators should reproduce them.
+
+Denoising diffusion probabilistic models (DDPMs) generate samples by iterative denoising \cite{ho} and have been applied to energy time series \cite{energydiff}. Each step costs one network evaluation. We ask: \emph{which denoising timesteps are most important for preserving extreme PV ramps, and can these timesteps guide more efficient sampling?}
+
+\section{Related Work and Novelty}
+DDPMs introduced iterative denoising-based generation \cite{ho}. DDIM showed that samples can be generated with substantially fewer steps using a deterministic sampler \cite{ddim}, and later work showed that the choice of timesteps affects the efficiency--quality trade-off and can be optimized for a likelihood-based objective \cite{watson}. In energy applications, EnergyDiff applies diffusion models to high-resolution energy series including PV \cite{energydiff}, and a generalized-extreme-value-enhanced Fourier diffusion model targets extreme-value capture in day-ahead PV scenarios \cite{gev}.
+
+\begin{table}[H]
+\caption{Position of this project relative to the works above.}
+\centering
+\small
+\begin{tabular}{p{0.24\linewidth}p{0.33\linewidth}p{0.33\linewidth}}
+\toprule
+Line of work & What it improves or chooses & Difference here \\
+\midrule
+DDIM and schedule optimization \cite{ddim,watson} & Fewer steps while keeping general sample quality & The criterion is the extreme-ramp tail, measured per block of timesteps \\
+PV and energy diffusion \cite{energydiff} & Quality of the final generated series & We analyze the denoising trajectory that produces it \\
+Extreme-value-enhanced diffusion \cite{gev} & Extreme capture by changing the model & We keep the trained model fixed and study only inference \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Our intended contributions are: (i) tracking how extreme-ramp statistics of the denoised estimate evolve along the reverse process; (ii) measuring the importance of blocks of timesteps for ramp fidelity with shared initial noise, supported by an exact expression for the local effect of removing a step; (iii) a ramp-aware schedule that needs no retraining, compared with uniform and fixed nonuniform schedules at equal cost; and (iv) an evaluation protocol that separates a real effect of the schedule from distribution shift, sampler divergence and weaknesses of pooled tail metrics. Item (iv) is supported by the results in Section~\ref{sec:baseline}. Items (i)--(iii) are ongoing.
+
+\section{Method}
+\subsection{Data and Ramp Definition}
+We use inverter-level AC power from two plants over 34 days at 15-minute resolution \cite{data}. Each inverter-day aligned to midnight forms a window $P\in\mathbb R^{L}$ with $L=96$; days with missing records are dropped. Clock time is indexed by $i$, since $t$ denotes the diffusion step. We normalize $x_0=2P/C-1$, with $C$ the inverter's maximum training output, and split chronologically by day, since inverters at a plant share weather.
+
+Let $\mathcal I$ be the daytime clock indices and $(Dx)_i=x_{i+1}-x_i$ for $i\in\mathcal I$. The ramp vector is $r(x)=|Dx-m|$ entrywise. Setting $m=0$ gives raw ramps; setting $m_i$ to the training mean increment at clock index $i$ gives anomalous ramps, which discount predictable sunrise and sunset trends. Given $n$ generated ramps sorted as $R_{(1)}\le\dots\le R_{(n)}$, let $Q_{(j)}$ be the real ramp quantile at level $j/n$ and $m_{\mathrm t}=\lceil(1-q_0)n\rceil$ with $q_0=0.95$. The discrepancy is the tail Wasserstein-1 distance
+\begin{equation}
+\Dr=\frac1{m_{\mathrm t}}\sum_{j>n-m_{\mathrm t}}\left|R_{(j)}-Q_{(j)}\right|. \label{eq:dramp}
+\end{equation}
+
+\subsection{Diffusion Model and Sampling}
+We use the forward process $x_t=\sqrt{\bar\alpha_t}\,x_0+\sqrt{1-\bar\alpha_t}\,\varepsilon$ with $\bar\alpha_t=\prod_{s\le t}(1-\beta_s)$, $\bar\alpha_0=1$, $T=1000$ and $\beta_t$ linear from $10^{-4}$ to $0.02$ \cite{ho}. The noise predictor $\varepsilon_\theta$ is a 1-D residual CNN with dilated convolutions and a sinusoidal timestep embedding, trained to minimize $\mathbb E\|\varepsilon-\varepsilon_\theta(x_t,t)\|_2^2$.
+
+Sampling uses a schedule $\tau=(0=\tau_0<\dots<\tau_S=T)$ and deterministic DDIM updates \cite{ddim}. With $\varsigma_t=\sqrt{(1-\bar\alpha_t)/\bar\alpha_t}$, $y_t=x_t/\sqrt{\bar\alpha_t}$ and $\hat x_0^{(t)}=y_t-\varsigma_t\varepsilon_\theta(x_t,t)$, the update is an Euler step in $\varsigma$:
+\begin{equation}
+y_{\tau_{k-1}}=y_{\tau_k}+(\varsigma_{\tau_{k-1}}-\varsigma_{\tau_k})\,\varepsilon_\theta(x_{\tau_k},\tau_k). \label{eq:ddim}
+\end{equation}
+As a change from our midterm plan, we clip $\hat x_0^{(t)}$ to $[-1,1]$ and recompute the noise estimate before applying Eq.~\eqref{eq:ddim} (Section~\ref{sec:baseline}). Training windows lie in $[-1,1]$, so the exact posterior mean under the training distribution already lies in this range; clipping only corrects model error relative to that distribution. It does cut off the few later windows that exceed the training maximum.
+
+\subsection{Timestep Importance and Schedule Construction}
+Raw $x_t$ is dominated by noise at large $t$, so we track ramp statistics of $\hat x_0^{(t)}$: the 95th and 99th percentiles and $\mathrm{CVaR}_q$, the mean of the largest $(1-q)$ fraction. Skipping an update would leave the state at the wrong noise level, so removing $\tau_k$ is defined as the jump $\tau_{k+1}\to\tau_{k-1}$ of Eq.~\eqref{eq:ddim}. With a base schedule $\tau^0$ of $S_0=50$ uniform steps and shared initial noises, the importance of a set $B$ of removed steps is
+\begin{equation}
+I(B)=\Dr(\tau^0\setminus B)-\Dr(\tau^0).
+\end{equation}
+We partition $\tau^0$ into contiguous blocks because single-step effects are second order and importance is not additive. For a budget $S<S_0$ and mixing weight $\lambda\in[0,1]$, block $B$ receives mass
+\begin{equation}
+p_B=(1-\lambda)\frac{|B|}{\sum_{B'}|B'|}+\lambda\frac{[I(B)]_+}{\sum_{B'}[I(B')]_+}.
+\end{equation}
+Spreading $p_B$ uniformly over the timesteps in $B$ gives a CDF $F$ on $(0,T]$, and $\tau_k=\lceil F^{-1}(k/S)\rceil$. The schedule must additionally satisfy $\tau_S=T$ and be strictly increasing. $\lambda=0$ is the uniform schedule, also used if no block has positive importance, and $\lambda$ is selected on validation days: (1) freeze initial noises and compute $\Dr(\tau^0)$; (2) compute $I(B)$ for every block from the frozen noises; (3) for each $\lambda$, build $\tau_\lambda$ and evaluate it with fresh noises; (4) return the $\tau_\lambda$ with the lowest validation discrepancy.
+
+\subsection{Theoretical Analysis}
+\begin{proposition}[Ramp visibility]
+Given $x_0$, $(Dx_t)_i\sim\mathcal N(\sqrt{\bar\alpha_t}(Dx_0)_i,\,2(1-\bar\alpha_t))$. An increment of magnitude $r$ has signal-to-noise ratio at least one if and only if $\varsigma_t\le r/\sqrt2$.
+\end{proposition}
+Larger ramps thus stay visible at higher noise, suggesting a candidate region $\varsigma_t\approx r/\sqrt2$ to compare against the measured $I$.
+\begin{proposition}[Monotone ramp tail]
+Let $x_0^*(x_t)=\mathbb E[x_0\mid x_t]$, let $J$ be uniform on $\mathcal I$ and independent of $x_t$, and let $R_t=|(Dx_0^*(x_t)-m)_J|$. For $0\le s<t\le T$ and $q\in(0,1)$, $\mathrm{CVaR}_q(R_t)\le\mathrm{CVaR}_q(R_s)\le\mathrm{CVaR}_q(R_0)$, and $R_0$ is the true ramp.
+\end{proposition}
+The gap $\mathrm{CVaR}_q(R_0)-\mathrm{CVaR}_q(R_t)$ measures the extreme-ramp content still to be generated, and a decrease along the learned trajectory flags model or discretization error. Quantiles need not be monotone.
+\begin{proposition}[Local effect of removal]
+Let $g_k=\varepsilon_\theta(x_{\tau_k},\tau_k)$ along the base run. Starting from the same state at $\tau_{k+1}$,
+\[
+y^{\mathrm{base}}_{\tau_{k-1}}-y^{(-k)}_{\tau_{k-1}}=(\varsigma_{\tau_{k-1}}-\varsigma_{\tau_k})(g_k-g_{k+1}).
+\]
+If $\|g_k-g_{k+1}\|\le L_g(\varsigma_{\tau_{k+1}}-\varsigma_{\tau_k})$, its norm is at most $L_g(\varsigma_{\tau_k}-\varsigma_{\tau_{k-1}})(\varsigma_{\tau_{k+1}}-\varsigma_{\tau_k})$.
+\end{proposition}
+The difference is computable from one base run, so we test it as a cheap predictor of $I$. With clipping, $g_k$ is the recomputed noise estimate and the identity is unchanged.
+\begin{proposition}[Stability under shared noise]
+If two samplers use the same initial noises and produce $x_0^{a,(j)},x_0^{b,(j)}$, then $|\Dr^a-\Dr^b|\le m_{\mathrm t}^{-1}\sum_{j}\|D(x_0^{a,(j)}-x_0^{b,(j)})\|_1$.
+\end{proposition}
+Measured importance therefore vanishes when an ablation leaves the samples unchanged. Proposition 2 assumes an exact denoiser and Proposition 3 is local, so the empirical $I(B)$ remains the primary measurement. Proofs are in Appendix~\ref{sec:proofs}.
+
+\section{Experiments}
+\subsection{Experimental Setup}
+Of 1026 complete inverter-days, 218 (6 from Plant 1, 212 from Plant 2) have power exactly zero for at least one hour between 08:00 and 16:00. These look like outages or curtailment, although the dataset does not say. We remove them in the main setup, which is a departure from our midterm plan, and compare both choices below.
+
+\begin{table}[H]
+\caption{Main experimental setup.}
+\centering
+\small
+\begin{tabular}{ll}
+\toprule
+Windows & 808 inverter-days (Plant 1: 424, Plant 2: 384) \\
+Split by day & train 451 (21 days, to 06-07), val 190 (5 days), test 167 (5 days, from 06-13) \\
+Daytime indices $\mathcal I$ & mean training $P/C>0.01$: indices 25--73 \\
+Model & 10 residual blocks, 64 channels, dilations 1--16, 497k parameters, clock-time channels \\
+Training & AdamW, lr $10^{-3}$ with cosine decay over 5000 steps, batch 128, EMA \\
+Checkpoint & lowest validation noise loss, checked every 250 steps (selected: step 250) \\
+Sampling & 2048 windows per run, 3 noise seeds, clipped DDIM \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Besides $\Dr$ we report 95th and 99th ramp-percentile errors, the Wasserstein-1 distance of power values and the mean autocorrelation error over 24 lags. Because pooled ramps ignore how they are arranged within a day, we add the Wasserstein-1 distance of the largest ramp per day, the same distance for the number of ramps per day above the training 95th percentile, the fraction of days with no such ramp, and two physical checks: night-time RMS power and the fraction of values below $-0.01\,C$. Real validation days scored against test days serve as a reference, and a multivariate Gaussian fitted to the training windows serves as a non-diffusion baseline.
+
+\subsection{Baseline Results}
+\label{sec:baseline}
+\begin{table}[H]
+\caption{Test-day results in the main setup (mean over 3 seeds; lower is better). DDPM is not clipped.}
+\label{tab:main}
+\centering
+\small
+\begin{tabular}{lrcccccc}
+\toprule
+Source & Steps & $\Dr$ raw & $\Dr$ anom. & p95 err. & p99 err. & Power W1 & ACF err. \\
+\midrule
+DDPM & 1000 & 0.050 & 0.046 & 0.033 & 0.050 & 0.064 & 0.025 \\
+DDIM & 5 & 0.262 & 0.276 & 0.279 & 0.279 & 0.068 & 0.044 \\
+DDIM & 10 & 0.152 & 0.167 & 0.182 & 0.145 & 0.068 & 0.035 \\
+DDIM & 20 & 0.082 & 0.095 & 0.106 & 0.032 & 0.069 & 0.029 \\
+DDIM & 25 & 0.062 & 0.075 & 0.078 & 0.011 & 0.071 & 0.026 \\
+DDIM & 50 & 0.065 & 0.057 & 0.031 & 0.077 & 0.069 & 0.022 \\
+DDIM & 100 & 0.078 & 0.065 & 0.012 & 0.103 & 0.070 & 0.021 \\
+DDIM & 1000 & 0.105 & 0.091 & 0.013 & 0.135 & 0.070 & 0.019 \\
+\midrule
+Real validation days & -- & 0.075 & 0.092 & 0.094 & 0.051 & 0.010 & 0.024 \\
+Real training days & -- & 0.111 & 0.076 & 0.025 & 0.142 & 0.061 & 0.022 \\
+Gaussian fit & -- & 0.015 & 0.034 & 0.006 & 0.005 & 0.060 & 0.022 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Pre-ablation check.} Full DDPM sampling has raw $\Dr=0.050$ against test days, below the 0.075 of real validation days (anomalous: 0.046 against 0.092), so the check passes on point estimates. The window-bootstrap intervals overlap (raw: $[0.040,0.067]$ for DDPM and $[0.055,0.102]$ for validation days).
+
+\paragraph{Distribution shift confounds the step count.} The 99th raw ramp percentile is 0.97 on training days but 0.78 on validation and 0.83 on test days. As steps increase, clipped DDIM approaches the training tail: its p99 rises from 0.55 at 5 steps to 0.96 at 1000, and $\Dr$ against training days reaches 0.014. Against test days, however, $\Dr$ is lowest at 25--50 steps and worse at 1000. The best step count on later days therefore partly reflects tail thinning that offsets the shift. For this reason we also report $I(B)$ against training days.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{dramp_vs_steps.png}
+\caption{$\Dr$ on test days against the number of uniform clipped DDIM steps.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{ramp_ccdf.png}
+\caption{Ramp exceedance probability. DDIM curves are clipped.}
+\end{figure}
+
+\paragraph{Outages and divergence.} Table~\ref{tab:setups} compares the four combinations of keeping or removing the zero-power windows and using or not using clipping; each column pair has its own model and its own test windows. Without clipping, 1.4--5.7\% of DDIM windows (windows kept) and about 7--14\% (windows removed) leave $[-1.5,1.5]$. Clipping removes all of them. Full DDPM passes the pre-ablation check only without the zero-power windows (with them: 0.101 against 0.059 for validation days). Validation days alone do not select a setup: at 50 steps, keeping the windows with clipping gives 0.076 against 0.090 for our choice, on different days.
+
+\begin{table}[H]
+\caption{Raw $\Dr$ of uniform DDIM against test days.}
+\label{tab:setups}
+\centering
+\small
+\begin{tabular}{rcccc}
+\toprule
+ & \multicolumn{2}{c}{Zero-power windows kept} & \multicolumn{2}{c}{Zero-power windows removed} \\
+Steps & unclipped & clipped & unclipped & clipped \\
+\midrule
+5 & 0.255 & 0.326 & 0.723 & 0.262 \\
+10 & 0.142 & 0.156 & 0.390 & 0.152 \\
+20 & 0.090 & 0.083 & 0.293 & 0.082 \\
+25 & 0.089 & 0.075 & 0.326 & 0.062 \\
+50 & 0.110 & 0.084 & 0.336 & 0.065 \\
+100 & 0.137 & 0.103 & 0.326 & 0.078 \\
+1000 & 0.165 & 0.130 & 0.329 & 0.105 \\
+\midrule
+Real val.\ days & \multicolumn{2}{c}{0.059} & \multicolumn{2}{c}{0.075} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Pooled tail metrics are not sufficient.} Table~\ref{tab:diag} looks within days. A step count that scores well on pooled $\Dr$ can still produce too many smooth days: 40\% of windows from 25-step DDIM have no large ramp, against 11\% of real test days. The Gaussian baseline is closer to the test days than every diffusion sampler listed on pooled $\Dr$, largest daily ramp and ramps per day. We therefore do not claim that this diffusion model is a better generator than a simple baseline; our question concerns the relative effect of timesteps within it. Intervals that resample whole test days are wide and overlap between samplers.
+
+\begin{table}[H]
+\caption{Within-day structure and physical validity against test days (main setup). The interval is a 95\% bootstrap of raw $\Dr$ resampling whole test days and generated windows.}
+\label{tab:diag}
+\centering
+\small
+\begin{tabular}{lcccccc}
+\toprule
+Source & Max ramp W1 & Count W1 & Smooth days & Night RMS & Negative & $\Dr$ interval \\
+\midrule
+DDPM 1000 & 0.109 & 0.23 & 24\% & 0.007 & 3.0\% & [0.037, 0.082] \\
+DDIM 10 & 0.235 & 1.33 & 64\% & 0.022 & 0.0\% & [0.115, 0.187] \\
+DDIM 25 & 0.155 & 0.67 & 40\% & 0.020 & 0.0\% & [0.045, 0.092] \\
+DDIM 50 & 0.142 & 0.45 & 32\% & 0.019 & 0.0\% & [0.049, 0.099] \\
+DDIM 1000 & 0.154 & 0.55 & 25\% & 0.018 & 0.0\% & [0.071, 0.146] \\
+Gaussian fit & 0.034 & 0.15 & 17\% & 0.000 & 0.1\% & [0.014, 0.053] \\
+Real val.\ days & 0.102 & 0.70 & 28\% & 0.000 & 0.0\% & [0.048, 0.109] \\
+Real train days & 0.175 & 0.59 & 22\% & 0.000 & 0.0\% & [0.070, 0.158] \\
+Real test days & -- & -- & 11\% & 0.000 & 0.0\% & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{generator_comparison.png}
+\caption{Randomly chosen windows. Diffusion samples include very smooth days and small night-time jitter; the Gaussian can exceed capacity.}
+\end{figure}
+
+\paragraph{Model capacity and memorization.} Validation noise loss was lowest at the first check (step 250) and rose afterwards, which reflects how little independent data 21 training days provide. The median distance from a DDPM sample to its nearest training window (0.174) matches that of real validation windows (0.175), and no sample is a near copy. This does not rule out subtler memorization.
+
+\subsection{Denoising Trajectory Analysis}
+\todo{Savva}{Percentiles and CVaR of ramps of $\hat x_0^{(t)}$ against $t$ and $\varsigma_t$, violations of Proposition 2, the region suggested by Proposition 1, and the time of day of large ramps.}
+
+\subsection{Timestep Ablation}
+\todo{Ziteng}{$I(B)$ with seed spread, against validation and training days, and the Proposition 3 predictor.}
+
+\subsection{Uniform and Ramp-Aware Schedules}
+\todo{Ziteng}{Describe the schedules built for $S\in\{5,10,20,25\}$, the selected $\lambda$, and a fixed nonuniform control schedule.}
+\todo{Savva}{Final test comparison with paired bootstrap intervals over windows and over days.}
+In a trial run on validation days at $S=10$, a hand-picked schedule with more steps at low noise, which uses no importance values, lowered raw $\Dr$ from 0.107 (uniform) to 0.035. Beating the uniform schedule is therefore not enough to show that $I(B)$ is informative, and the fixed nonuniform control is required.
+
+\section{Limitations}
+The data cover two plants in one country over 34 days, and 15-minute sampling misses faster changes, so the results may not generalize. The test split has only 5 days. The main setup removes windows whose zero-power stretches we cannot verify as outages, and clips the denoised estimate, both changes to the midterm plan. The model is small, overfits early, and does not beat a Gaussian baseline on pooled ramp metrics, which limits how far timestep importance measured on it can be trusted. Raw ramps include predictable sunrise and sunset changes, which is why anomalous ramps are also reported. Removing a step changes all later states, so $I(B)$ measures the combined effect.
+
+\section{Conclusion}
+\todo{Savva}{Summarize the trajectory, ablation and schedule findings together with the baseline findings.}
+
+\section*{Author Contributions}
+Yixin Huang: data pipeline, diffusion baseline, baseline evaluation and diagnostics, final comparison code.
+\todo{Savva, Ziteng}{Describe your contributions.}
+
+\begin{thebibliography}{9}
+\bibitem{ellis} Bryan E. Ellis, Nathaniel Pearre, and Lukas G. Swan. Power ramp rates and variability of individual and aggregate photovoltaic systems using measured production data at the municipal scale. \emph{Solar Energy}, 2021.
+\bibitem{ho} Jonathan Ho, Ajay Jain, and Pieter Abbeel. Denoising diffusion probabilistic models. In \emph{Advances in Neural Information Processing Systems}, volume 33, pages 6840--6851, 2020.
+\bibitem{energydiff} Kang Li et al. EnergyDiff: Universal time-series energy data generation using diffusion models. \emph{IEEE Transactions on Smart Grid}, 16(5):4252--4265, 2025.
+\bibitem{ddim} Jiaming Song, Chenlin Meng, and Stefano Ermon. Denoising diffusion implicit models. In \emph{International Conference on Learning Representations}, 2021.
+\bibitem{watson} Daniel Watson, Jonathan Ho, Mohammad Norouzi, and William Chan. Learning to efficiently sample from diffusion probabilistic models. \emph{arXiv preprint arXiv:2106.03802}, 2021.
+\bibitem{gev} Chunyu Zhang, Xueqian Fu, Dechang Yang, Pei Zhang, and Youmin Zhang. GEV distribution-enhanced Fourier diffusion model for extreme value capture in day-ahead photovoltaic scenario generation. \emph{Applied Energy}, 409:127472, 2026.
+\bibitem{data} anikannal. Solar power generation data. Kaggle, \url{https://www.kaggle.com/datasets/anikannal/solar-power-generation-data}.
+\end{thebibliography}
+
+\appendix
+\section{Proofs}
+\label{sec:proofs}
+\paragraph{Proposition 1.} Since $x_t=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\,\varepsilon$, we have $(Dx_t)_i=\sqrt{\bar\alpha_t}(Dx_0)_i+\sqrt{1-\bar\alpha_t}(\varepsilon_{i+1}-\varepsilon_i)$ with $\varepsilon_{i+1}-\varepsilon_i\sim\mathcal N(0,2)$. The signal-to-noise ratio for $|(Dx_0)_i|=r$ is $\bar\alpha_t r^2/(2(1-\bar\alpha_t))=r^2/(2\varsigma_t^2)$, which is at least one exactly when $\varsigma_t\le r/\sqrt2$. \qed
+
+\paragraph{Proposition 2.} The forward process is Markov, so $x_0$ and $x_t$ are conditionally independent given $x_s$ for $s<t$. The tower property gives $x_0^*(x_t)=\mathbb E[x_0^*(x_s)\mid x_t]$. For fixed $c$ and index $i$, $\phi_{i,c}(z)=(|(Dz-m)_i|-c)_+$ is convex, so conditional Jensen yields $\mathbb E\,\phi_{i,c}(x_0^*(x_t))\le\mathbb E\,\phi_{i,c}(x_0^*(x_s))$. Averaging over $J$ gives $\mathbb E(R_t-c)_+\le\mathbb E(R_s-c)_+$ for every $c$, and the result follows from $\mathrm{CVaR}_q(R)=\min_c\{c+\mathbb E(R-c)_+/(1-q)\}$. Taking $s=0$ with $\bar\alpha_0=1$ gives $x_0^*(x_0)=x_0$. \qed
+
+\paragraph{Proposition 3.} Write $\varsigma_j=\varsigma_{\tau_j}$ and $y_j=y_{\tau_j}$. Two base steps give $y^{\mathrm{base}}_{k-1}=y_{k+1}+(\varsigma_k-\varsigma_{k+1})g_{k+1}+(\varsigma_{k-1}-\varsigma_k)g_k$, and the single jump gives $y^{(-k)}_{k-1}=y_{k+1}+(\varsigma_{k-1}-\varsigma_{k+1})g_{k+1}$. Subtracting yields $(\varsigma_{k-1}-\varsigma_k)(g_k-g_{k+1})$, and the bound follows from the Lipschitz assumption. \qed
+
+\paragraph{Proposition 4.} Let $R^a,R^b\in\mathbb R^n$ be the pooled ramps. By the reverse triangle inequality, $\big||R^a_{(j)}-Q_{(j)}|-|R^b_{(j)}-Q_{(j)}|\big|\le|R^a_{(j)}-R^b_{(j)}|$. Hence $|\Dr^a-\Dr^b|\le m_{\mathrm t}^{-1}\sum_j|R^a_{(j)}-R^b_{(j)}|\le m_{\mathrm t}^{-1}\sum_\ell|R^a_\ell-R^b_\ell|$, since sorting is non-expansive in $\ell_1$. Applying $\big||u-m_i|-|v-m_i|\big|\le|u-v|$ entrywise completes the bound. \qed
+
+\end{document}
