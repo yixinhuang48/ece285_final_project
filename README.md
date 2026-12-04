@@ -2,7 +2,7 @@
 
 Savva Bogdanov, Yixin Huang, Ziteng Wang
 
-This repo contains the baseline: data pipeline, 1-D diffusion model, DDPM and DDIM samplers, ramp metrics and uniform-schedule results. The ablation and ramp-aware schedule are not implemented yet. See [docs/WORK_SPLIT.md](docs/WORK_SPLIT.md) for who does what and how.
+This repo contains the baseline: data pipeline, 1-D diffusion model, DDPM and DDIM samplers, ramp metrics, uniform-schedule results and the final comparison script. The ablation and ramp-aware schedule are not implemented yet. See [docs/WORK_SPLIT.md](docs/WORK_SPLIT.md) for who does what and how.
 
 ## Setup
 
@@ -178,7 +178,7 @@ Generated night-time values also jitter slightly around zero power, including sl
 
 ```
 src/                  data.py, model.py, diffusion.py, metrics.py
-scripts/              train.py, evaluate.py, clip_check.py
+scripts/              train.py, evaluate.py, clip_check.py, final_eval.py
 tests/                sampler and metric checks, including the Prop. 3 identity
 checkpoints/          baseline.pt (shared), no_outages.pt
 results/              tables, figures, checks, training logs

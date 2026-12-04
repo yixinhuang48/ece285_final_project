@@ -1,8 +1,12 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 import torch
 
+from scripts.final_eval import load_schedules, paired_bootstrap
 from src.diffusion import SIGMA, ddim_sample, initial_noise, remove_steps, uniform_schedule
 from src.metrics import cvar, ramps, tail_w1
 
@@ -48,6 +52,26 @@ class TestCore(unittest.TestCase):
                   + float(SIGMA[tau[k - 1]] - SIGMA[tau[k]]) * eps[k])
         rhs = float(SIGMA[tau[k - 1]] - SIGMA[tau[k]]) * (eps[k] - eps[k + 1])
         torch.testing.assert_close(y_base - y_skip, rhs, atol=1e-3, rtol=1e-3)
+
+    def test_paired_bootstrap(self):
+        rng = np.random.default_rng(0)
+        gen, real = rng.random((200, 5)), rng.random((40, 5))
+        days = np.repeat(np.arange(4), 10)
+        point, ci = paired_bootstrap(gen, gen, real, days, n_boot=20)
+        self.assertEqual((point, ci["windows"], ci["days"]), (0.0, [0.0, 0.0], [0.0, 0.0]))
+        point, ci = paired_bootstrap(gen + 1.0, gen, real, days, n_boot=50)
+        self.assertGreater(point, 0)
+        self.assertGreater(ci["windows"][0], 0)
+
+    def test_load_schedules_rejects_bad_tau(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "ramp_aware_S2.json"
+            path.write_text(json.dumps(dict(S=2, tau=[0, 500, 1000])))
+            self.assertEqual(load_schedules(d)[0]["S"], 2)
+            for bad in ([0, 500, 900], [0, 500, 500, 1000], [0, 1000, 1000]):
+                path.write_text(json.dumps(dict(S=2, tau=bad)))
+                with self.assertRaises(ValueError):
+                    load_schedules(d)
 
 
 if __name__ == "__main__":

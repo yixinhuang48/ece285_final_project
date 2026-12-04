@@ -1,14 +1,15 @@
 # Work split (3 people)
 
-This is a proposal. Yixin is listed with the baseline and evaluation part. The assignment of Savva and Ziteng to B and C is arbitrary, so swap if you prefer.
+This is a proposal. Yixin has the starter work (part A), which is built. The remaining parts are split between Savva and Ziteng. Which of them takes which is arbitrary, so swap if you prefer.
 
 | Part | Owner | Report sections | Delivers |
 |---|---|---|---|
-| A. Data, baseline, final evaluation | Yixin | 2.1, 2.2, "Evaluation" in 2.3 | baseline (done), outage study, uniform vs ramp-aware test comparison |
+| A. Starter: data and baseline | Yixin | 2.1, 2.2 | baseline and outage/clipping study (done) |
 | B. Denoising-trajectory analysis | Savva | Props. 1 and 2 | how the ramp tail emerges over diffusion time |
 | C. Ablation and ramp-aware schedule | Ziteng | Props. 3 and 4, Algorithm 1 | `I(B)`, ramp-aware schedules |
+| D. Final comparison and report assembly | Savva | "Evaluation" in 2.3 | uniform vs ramp-aware test comparison, merged report |
 
-B and C can both start now from `checkpoints/baseline.pt`. Only A's final comparison waits for C.
+B and C can both start now from `checkpoints/baseline.pt`. Only the final comparison (D) waits for C.
 
 ## Settle these first (all three)
 
@@ -26,7 +27,7 @@ Rerun the pre-ablation check for whatever setup you choose, and report the answe
 2. **Do not tune on test days.** Make every choice on validation days. Test days are for final reporting. The baseline tables already show test numbers, so do not pick settings from them.
 3. **Share `src/`.** Use `ramps`, `tail_w1`, `cvar`, `ddim_sample` and `initial_noise` as they are. If you need to change one, open a PR and tell the others.
 4. **Seeds.** Baseline tables use noise seeds 0-2. Use 100-109 for ablation, 200-209 for choosing λ, and 300-309 for the final test comparison.
-5. **Git.** Work on your own branch (`trajectory`, `ablation`, `evaluation`), keep your code in your own script and `results/` subfolder, and merge through a PR that one teammate has read.
+5. **Git.** Work on your own branch (`trajectory`, `ablation`, `evaluation` for D), keep your code in your own script and `results/` subfolder, and merge through a PR that one teammate has read.
 6. **Before pushing,** run `python -m unittest discover tests`. Never commit `data/` or `kaggle.json`.
 
 First-time setup is in the [README](../README.md). A GPU is not required for B or C. The baseline was run on an Apple M5 using MPS.
@@ -54,21 +55,13 @@ d = tail_w1(ramps(gen, ds.daytime), ramps(ds.x["val"], ds.daytime))
 - `tau` is `[0, ..., 1000]`. `tau[k]` is the report's τ_k.
 - `callback(k, t, x_t, eps, x0_hat, batch_start)` runs before each DDIM update. The tensors are on the model's device, so call `.cpu()` before storing them.
 
-## A. Data, baseline and final evaluation (Yixin)
+## A. Starter: data and baseline (Yixin)
 
-**Done:** preprocessing, chronological split, model, training, DDPM and DDIM samplers, metrics, uniform-schedule baseline, and the full-DDPM check ([results](../results/)).
+**Done:** preprocessing, chronological split, model, training, DDPM and DDIM samplers, metrics, uniform-schedule baseline, the full-DDPM check, and the zero-power-window and clipping study ([results](../results/)).
 
-**To do:**
-1. Share the baseline results, including the findings in the README, with the team. Agree on whether the main experiments keep or drop the Plant 2 zero-power windows *before* B and C produce final numbers.
-2. Write `scripts/final_eval.py`:
-   - Read C's schedules from `results/schedules/*.json`.
-   - For each budget S, run uniform and ramp-aware with the **same** noise, seeds 300-309, scored on test days.
-   - Report `D_ramp` (raw and anomalous), p95 and p99 errors, power W1, ACF error and the number of network evaluations. `evaluate()` already returns all of these except the last, which is S.
-   - Add a paired bootstrap: draw one set of window indices and apply it to both methods' generated windows (they are paired by initial noise), draw real test windows once per replicate, and record the difference in `D_ramp`. Report the 95% interval of that difference.
-   - Also resample whole test **days** as a check. Inverters share weather, so resampling windows alone makes the intervals too narrow.
-3. Own the report's experimental setup and baseline sections, then merge B's and C's sections.
-
-**Done when:** one table compares uniform and ramp-aware at every budget, with intervals, and one script reproduces it.
+**Handover:**
+1. Walk Savva and Ziteng through the baseline and the findings in the README, and join the setup decision above.
+2. Write the report's experimental setup and baseline sections (2.1 and 2.2).
 
 ## B. Denoising-trajectory analysis (Savva)
 
@@ -106,13 +99,35 @@ d = tail_w1(ramps(gen, ds.daytime), ramps(ds.x["val"], ds.daytime))
 
 (`tau` is shortened here. It must have S + 1 entries.)
 
+10. **Add a control schedule.** In the dry run, a hand-picked schedule that simply puts more steps at low noise, `[0,25,60,110,180,270,380,510,660,820,1000]`, scored raw validation `D_ramp` 0.035 against 0.107 for uniform at S = 10 (no-outage model, clipped). It used no importance values. So beating uniform does not show that `I(B)` helped. Compare the ramp-aware schedule with a fixed nonuniform schedule like this one too. `final_eval` compares each file with uniform, so the control can be a second file per budget (same `S` and `tau` fields, different file name). Put controls in `results/schedules/` and say which file is which. For a direct ramp-aware vs control interval, call `paired_bootstrap` on the two.
+
 **Done when:** you have an `I(B)` bar chart with error bars, the Proposition 3 scatter plot, and four schedule files. If λ = 0 wins, report that.
+
+## D. Final comparison and report assembly (Savva)
+
+The script, `scripts/final_eval.py`, is already written. It was dry-run on validation days with placeholder schedules only, so there are no ramp-aware results yet.
+
+1. When C's files are in `results/schedules/`, check them on validation, then run the test comparison once. Add `--ckpt checkpoints/no_outages.pt --clip` if the team adopts the suggested setup:
+
+```bash
+python -m scripts.final_eval --split val
+```
+
+```bash
+python -m scripts.final_eval --split test
+```
+
+2. It writes `table.md`, `summary.csv`, `per_seed.csv` and `differences.json` to `results/final_<split>/`. For every file in the schedule folder it runs uniform and that schedule with the same noise (seeds 300-309) and reports paired bootstrap intervals for the `D_ramp` difference, resampling real windows and, separately, whole real days. Generated windows are resampled as windows in both.
+3. **Expect wide day-level intervals.** There are only 5 validation and 5 test days. In the dry run (S = 10, validation, no-outage model, clipped, 200 replicates), a raw `D_ramp` difference of 0.072 had a window-level interval of [0.015, 0.115] and a day-level interval of [-0.137, 0.136]. Report both, and do not claim a day-level win that the interval does not support.
+4. Write the "Evaluation" part of 2.3 and merge everyone's sections into the report.
+
+**Done when:** one table compares uniform and ramp-aware at every budget, with intervals, and one script reproduces it.
 
 ## Suggested order
 
-| Step | A | B | C |
+| Step | Yixin | Savva | Ziteng |
 |---|---|---|---|
-| 1 | Review baseline, settle outage question | Setup, DDIM-1000 trajectories | Setup, block ablation |
-| 2 | Build `final_eval.py`, test it with a placeholder schedule | CVaR and quantile analysis, Prop. 1 overlay | Prop. 3 predictor, Algorithm 1, λ selection |
-| 3 | Run the final test comparison | Time-of-day analysis, compare with `I(B)` | Hand schedules to A, write up |
-| 4 | Everyone: merge sections, figures, slides | | |
+| 1 | Hand over the baseline, all settle the setup | Setup, DDIM-1000 trajectories | Setup, block ablation |
+| 2 | Write setup and baseline sections | CVaR and quantile analysis, Prop. 1 overlay, time of day | Prop. 3 predictor, Algorithm 1, λ selection |
+| 3 | Review teammates' PRs | Run the final comparison, compare Prop. 1 with `I(B)` | Hand schedules to Savva, write up |
+| 4 | Everyone: figures and slides | Merge the report | |
