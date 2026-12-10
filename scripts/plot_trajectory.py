@@ -57,7 +57,7 @@ def proposition1_thresholds(real):
 def plot_trajectory(agg, real, kind, x_axis):
     fig, axes = plt.subplots(
         2, 2,
-        figsize=(10, 7),
+        figsize=(6, 4.8),
         constrained_layout=True,
     )
 
@@ -136,7 +136,13 @@ def plot_trajectory(agg, real, kind, x_axis):
         ax.set_ylabel("Ramp magnitude")
         ax.set_title(metric.upper())
         ax.grid(alpha=0.2)
-        ax.legend(fontsize=8)
+
+    fig.legend(
+        *axes[0, 0].get_legend_handles_labels(),
+        loc="outside lower center",
+        ncols=3,
+        fontsize=8,
+    )
 
     kind_name = (
         "Raw" if kind == "raw" else "Anomalous"

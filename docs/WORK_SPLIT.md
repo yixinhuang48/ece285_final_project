@@ -46,7 +46,7 @@ The report is [report/report.tex](../report/report.tex) in the NeurIPS preprint 
 | 3.3 Importance and schedules, Propositions 3 and 4 | Ziteng | midterm text in place; check it against your implementation |
 | Propositions 1 and 2 | Savva | midterm text in place; check it against your analysis |
 | 4.1 Setup, 4.2 Baseline results | Yixin | drafted |
-| 4.3 Denoising trajectory analysis | Savva | **to write** |
+| 4.3 Denoising trajectory analysis | Savva | drafted; comparison with `I(B)` waits for 4.4 |
 | 4.4 Timestep ablation | Ziteng | **to write** |
 | 4.5 Schedules: construction | Ziteng | **to write** |
 | 4.5 Schedules: final comparison | Savva | **to write** |

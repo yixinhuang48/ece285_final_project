@@ -52,7 +52,11 @@ def main():
         mean=('percentage', 'mean'), std=('percentage', 'std'))
     agg['std'] = agg['std'].fillna(0)
     agg.to_csv(RESULTS_DIR / 'ramp_histograms_summary.csv', index=False)
-    fig, axes = plt.subplots(2, 1, figsize=(10, 7), sharex=True)
+    plot(agg)
+
+
+def plot(agg):
+    fig, axes = plt.subplots(2, 1, figsize=(6.5, 4.6), sharex=True)
     for ax, kind in zip(axes, ('raw', 'anom')):
         for name, color in [('real', 'black'), ('DDIM-50', 'tab:blue'), ('DDIM-1000', 'tab:orange')]:
             g = agg[(agg.kind == kind) & (agg.dataset == name)].sort_values('hour')
@@ -72,7 +76,7 @@ def main():
         ax.set_title('Raw ramps' if kind == 'raw' else 'Anomalous ramps')
         ax.set_ylabel('Extreme ramps (%)')
         ax.grid(alpha=.2)
-        ax.legend()
+        ax.legend(fontsize=8)
     axes[-1].set_xlabel('Time of day (interval start)')
     axes[-1].set_xlim(0, 24)
     axes[-1].set_xticks(np.arange(0, 25, 3))

@@ -54,7 +54,7 @@ python -m scripts.plot_trajectory
 python -m scripts.ramp_histograms
 ```
 
-The first command performs diffusion sampling and saves the experimental results. The remaining commands operate on the saved results and do not require additional model inference.
+The first command performs diffusion sampling and saves the experimental results. The remaining commands operate on the saved results and do not require additional model inference. `ramp_histograms` reads the generated `.npy` windows, which are not committed, so run `trajectory` first on a fresh clone.
 
 ## Results
 

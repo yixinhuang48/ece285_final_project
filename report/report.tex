@@ -235,14 +235,14 @@ Real test days & -- & -- & 11\% & 0.000 & 0.0\% & -- \\
 \subsection{Denoising Trajectory Analysis}
 \begin{figure}[H]
 	\centering
-	\includegraphics[width=0.49\linewidth]
+	\includegraphics[width=0.85\linewidth]
 	{../results/trajectory/figures/trajectory_raw_t.pdf}
-	\hfill
-	\includegraphics[width=0.49\linewidth]
+
+	\includegraphics[width=0.85\linewidth]
 	{../results/trajectory/figures/trajectory_anom_sigma.pdf}
 	\caption{Raw ramp statistics versus diffusion timestep
-		(left) and anomalous ramp statistics versus noise level
-		(right). Shaded regions represent one standard deviation
+		(top) and anomalous ramp statistics versus noise level
+		(bottom). Shaded regions represent one standard deviation
 		across three seeds. Horizontal dashed lines indicate real
 		validation statistics, and vertical dotted lines indicate
 		the thresholds predicted by Proposition~1.}
@@ -252,7 +252,7 @@ Real test days & -- & -- & 11\% & 0.000 & 0.0\% & -- \\
 
 The trajectories in the above figures were obtained by uniform DDIM-50 and DDIM-1000 sampling, using 2048 generated windows per seed with 3 independent seeds. We plot both the raw and anomalous ramp magnitudes with the following statistics: P95, P99, CVaR95, and CVaR99, along with real validation statistics as the reference. 
 
-All eight ramp statistics exhibit U-shaped trajectories, showing initially large ramp magnitudes in the high noise stage, then reaching minima at $t = 320-370$. At these minima, the ramp statistics are 41.9--54.7\% below the corresponding real validation statistics. then the extreme ramp magnitudes recover in the low noise stage. In all plots, the final ramp statistics at the end of the reverse diffusion process exceed the real validation values by 10.6--26.3\%. In all 8 final statistics the DDIM-50 final magnitude is the closest to the validation reference magnitude.
+All eight ramp statistics exhibit U-shaped trajectories, showing initially large ramp magnitudes in the high noise stage, then reaching minima at $t = 320-370$. At these minima, the ramp statistics are 41.9--54.7\% below the corresponding real validation statistics. The extreme ramp magnitudes recover in the low noise stage. In all plots, the final ramp statistics at the end of the reverse diffusion process exceed the real validation values by 10.6--26.3\%. In all 8 final statistics the DDIM-50 final magnitude is the closest to the validation reference magnitude.
 
 As stated above, Proposition 2 predicts monotonically increasing (or constant) CVaR as reverse diffusion progresses towards 0 using an optimal denoiser. We use the criterion $\overline{\Delta\text{CVaR}}_k < -\max(s_{\Delta,k}, 10^{-6})$ to identify violations of Proposition 2. Here, $s_{\Delta,k}$ is the sample standard
 deviation of the paired CVaR changes across the three seeds. Around 44.6--62\% of recorded CVaR transitions exhibit decreases exceeding seed-to-seed variability, depending on the statistic and sampling schedule. This could be due to imperfect denoising due to learned denoiser error, clipping, and/or discretization.
@@ -276,7 +276,7 @@ The predicted thresholds occur at $t=98$--$158$, after the observed minima at $t
 
 \begin{figure}[H]
 	\centering
-	\includegraphics[width=0.6\linewidth]
+	\includegraphics[width=0.9\linewidth]
 	{../results/trajectory/figures/ramp_histograms.pdf}
 	\caption{Time-of-day distributions of the top 5\%
 		of raw and anomalous daytime ramp magnitudes.
