@@ -43,22 +43,9 @@ Denoising diffusion probabilistic models (DDPMs) generate samples by iterative d
 \section{Related Work and Novelty}
 DDPMs introduced iterative denoising-based generation \cite{ho}. DDIM showed that samples can be generated with substantially fewer steps using a deterministic sampler \cite{ddim}, and later work showed that the choice of timesteps affects the efficiency--quality trade-off and can be optimized for a likelihood-based objective \cite{watson}. In energy applications, EnergyDiff applies diffusion models to high-resolution energy series including PV \cite{energydiff}, and a generalized-extreme-value-enhanced Fourier diffusion model targets extreme-value capture in day-ahead PV scenarios \cite{gev}.
 
-\begin{table}[H]
-\caption{Position of this project relative to the works above.}
-\centering
-\small
-\begin{tabular}{p{0.24\linewidth}p{0.33\linewidth}p{0.33\linewidth}}
-\toprule
-Line of work & What it improves or chooses & Difference here \\
-\midrule
-DDIM and schedule optimization \cite{ddim,watson} & Fewer steps while keeping general sample quality & The criterion is the extreme-ramp tail, measured per block of timesteps \\
-PV and energy diffusion \cite{energydiff} & Quality of the final generated series & We analyze the denoising trajectory that produces it \\
-Extreme-value-enhanced diffusion \cite{gev} & Extreme capture by changing the model & We keep the trained model fixed and study only inference \\
-\bottomrule
-\end{tabular}
-\end{table}
+Unlike DDIM and schedule optimization \cite{ddim,watson}, our criterion is the extreme-ramp tail, measured per block of timesteps. Unlike energy diffusion models \cite{energydiff}, we analyze the denoising trajectory and not only the final series. Unlike extreme-value-enhanced models \cite{gev}, we keep the trained model fixed and study only inference.
 
-Our intended contributions are: (i) tracking how extreme-ramp statistics of the denoised estimate evolve along the reverse process; (ii) measuring the importance of blocks of timesteps for ramp fidelity with shared initial noise, supported by an exact expression for the local effect of removing a step; (iii) a ramp-aware schedule that needs no retraining, compared with uniform and fixed nonuniform schedules at equal cost; and (iv) an evaluation protocol that separates a real effect of the schedule from distribution shift, sampler divergence and weaknesses of pooled tail metrics. Section~\ref{sec:baseline} supports (iv), Section~\ref{sec:trajectory} covers (i), Section~\ref{sec:ablation} covers (ii) and Section~\ref{sec:schedules} covers (iii).
+We contribute (i) a trace of extreme-ramp statistics along the reverse process (Section~\ref{sec:trajectory}); (ii) a block ablation with shared noise and an exact expression for the local effect of removing a step (Section~\ref{sec:ablation}); (iii) a ramp-aware schedule without retraining, compared with uniform and fixed nonuniform schedules at equal cost (Section~\ref{sec:schedules}); and (iv) a protocol that separates schedule effects from distribution shift, sampler divergence and weak pooled metrics (Section~\ref{sec:baseline}).
 
 \section{Method}
 \subsection{Data and Ramp Definition}
@@ -115,7 +102,7 @@ Measured importance therefore vanishes when an ablation leaves the samples uncha
 \subsection{Experimental Setup}
 Of 1026 complete inverter-days, 218 (6 from Plant 1, 212 from Plant 2) have power exactly zero for at least one hour between 08:00 and 16:00. These look like outages or curtailment, although the dataset does not say. We remove them in the main setup, which is a departure from our midterm plan, and compare both choices below.
 
-\begin{table}[H]
+\begin{table}[!htb]
 \caption{Main experimental setup.}
 \centering
 \small
@@ -136,7 +123,7 @@ Besides $\Dr$ we report 95th and 99th ramp-percentile errors, the Wasserstein-1 
 
 \subsection{Baseline Results}
 \label{sec:baseline}
-\begin{table}[H]
+\begin{table}[!htb]
 \caption{Test-day results in the main setup (mean over 3 seeds; lower is better). DDPM is not clipped.}
 \label{tab:main}
 \centering
@@ -148,10 +135,8 @@ Source & Steps & $\Dr$ raw & $\Dr$ anom. & p95 err. & p99 err. & Power W1 & ACF 
 DDPM & 1000 & 0.050 & 0.046 & 0.033 & 0.050 & 0.064 & 0.025 \\
 DDIM & 5 & 0.262 & 0.276 & 0.279 & 0.279 & 0.068 & 0.044 \\
 DDIM & 10 & 0.152 & 0.167 & 0.182 & 0.145 & 0.068 & 0.035 \\
-DDIM & 20 & 0.082 & 0.095 & 0.106 & 0.032 & 0.069 & 0.029 \\
 DDIM & 25 & 0.062 & 0.075 & 0.078 & 0.011 & 0.071 & 0.026 \\
 DDIM & 50 & 0.065 & 0.057 & 0.031 & 0.077 & 0.069 & 0.022 \\
-DDIM & 100 & 0.078 & 0.065 & 0.012 & 0.103 & 0.070 & 0.021 \\
 DDIM & 1000 & 0.105 & 0.091 & 0.013 & 0.135 & 0.070 & 0.019 \\
 \midrule
 Real validation days & -- & 0.075 & 0.092 & 0.094 & 0.051 & 0.010 & 0.024 \\
@@ -167,7 +152,7 @@ Gaussian fit & -- & 0.015 & 0.034 & 0.006 & 0.005 & 0.060 & 0.022 \\
 
 \paragraph{Outages and divergence.} Table~\ref{tab:setups} compares the four combinations of keeping or removing the zero-power windows and using or not using clipping; each column pair has its own model and its own test windows. Without clipping, 1.4--5.7\% of DDIM windows (windows kept) and about 7--14\% (windows removed) leave $[-1.5,1.5]$. Clipping removes all of them. Full DDPM passes the pre-ablation check only without the zero-power windows (with them: 0.101 against 0.059 for validation days). Validation days alone do not select a setup: at 50 steps, keeping the windows with clipping gives 0.076 against 0.090 for our choice, on different days.
 
-\begin{table}[H]
+\begin{table}[!htb]
 \caption{Raw $\Dr$ of uniform DDIM against test days.}
 \label{tab:setups}
 \centering
@@ -179,10 +164,8 @@ Steps & unclipped & clipped & unclipped & clipped \\
 \midrule
 5 & 0.255 & 0.326 & 0.723 & 0.262 \\
 10 & 0.142 & 0.156 & 0.390 & 0.152 \\
-20 & 0.090 & 0.083 & 0.293 & 0.082 \\
 25 & 0.089 & 0.075 & 0.326 & 0.062 \\
 50 & 0.110 & 0.084 & 0.336 & 0.065 \\
-100 & 0.137 & 0.103 & 0.326 & 0.078 \\
 1000 & 0.165 & 0.130 & 0.329 & 0.105 \\
 \midrule
 Real val.\ days & \multicolumn{2}{c}{0.059} & \multicolumn{2}{c}{0.075} \\
@@ -192,7 +175,7 @@ Real val.\ days & \multicolumn{2}{c}{0.059} & \multicolumn{2}{c}{0.075} \\
 
 \paragraph{Pooled tail metrics are not sufficient.} Table~\ref{tab:diag} looks within days. A step count that scores well on pooled $\Dr$ can still produce too many smooth days: 40\% of windows from 25-step DDIM have no large ramp, against 11\% of real test days. The Gaussian baseline is closer to the test days than every diffusion sampler listed on pooled $\Dr$, largest daily ramp and ramps per day. We therefore do not claim that this diffusion model is a better generator than a simple baseline; our question concerns the relative effect of timesteps within it. Intervals that resample whole test days are wide and overlap between samplers.
 
-\begin{table}[H]
+\begin{table}[!htb]
 \caption{Within-day structure and physical validity against test days (main setup). The interval is a 95\% bootstrap of raw $\Dr$ resampling whole test days and generated windows.}
 \label{tab:diag}
 \centering
@@ -220,7 +203,7 @@ Real test days & -- & -- & 11\% & 0.000 & 0.0\% & -- \\
 \label{sec:trajectory}
 We record $\hat x_0^{(t)}$ about every 10 timesteps along uniform DDIM-50 and DDIM-1000 (2048 windows, 3 seeds) and compute P95, P99, $\mathrm{CVaR}_{95}$ and $\mathrm{CVaR}_{99}$ of raw and anomalous ramps against real validation days.
 
-\begin{figure}[H]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=\linewidth]{../results/trajectory/figures/trajectory_compact.pdf}
 \caption{Raw ramp statistics of $\hat x_0^{(t)}$ against noise level $\varsigma_t$ (denoising runs left to right). Bands are one standard deviation over seeds. Anomalous ramps behave alike.}
@@ -231,7 +214,7 @@ All eight statistics are U-shaped. They start large at high noise, reach a minim
 
 Proposition 2 predicts that CVaR never decreases for an exact denoiser. We flag a transition when the mean CVaR change over seeds is negative by more than its standard deviation. This happens in 44.6--62\% of recorded transitions, which points to denoiser error, clipping or discretization. Proposition 1, with $r$ set to the validation P95 and P99 ramps, gives $t=98$--$158$ (raw 98 and 158, anomalous 101 and 156), in the recovery phase and well after the minimum.
 
-\begin{figure}[H]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=\linewidth]{../results/trajectory/figures/ramp_histograms.pdf}
 \caption{Time of day of the top 5\% of daytime ramps; generated curves are means over 3 seeds.}
@@ -244,9 +227,9 @@ Both schedules reproduce the midday concentration of large ramps with nearly ide
 \label{sec:ablation}
 We split positions 1--49 of the 50-step schedule into ten contiguous blocks (nine of five steps and one of four) and compute $I(B)$ with 2048 windows for 10 shared noise seeds (Figure~\ref{fig:importance}). The base $\Dr$ is 0.093 on validation and 0.056 on training days.
 
-\begin{figure}[H]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=0.74\linewidth]{../results/ablation/figures/block_importance.pdf}
+\includegraphics[width=\linewidth]{../results/ablation/figures/block_importance.pdf}
 \caption{$I(B)$ of each block (positive: removal hurts). Error bars are one standard deviation over 10 seeds.}
 \label{fig:importance}
 \end{figure}
@@ -263,7 +246,7 @@ We split positions 1--49 of the 50-step schedule into ten contiguous blocks (nin
 \label{sec:schedules}
 We build schedules for $S\in\{5,10,20,25\}$ from raw validation $I(B)$ and choose $\lambda$ per budget on validation days with new seeds (200--209). Duplicate timesteps are pushed apart and the endpoints fixed. Because any schedule with more low-noise steps might beat uniform, we add a control that uses no importance, $\tau_k=\mathrm{round}(1000(k/S)^2)$, fixed before the results.
 
-\begin{table}[H]
+\begin{table}[!htb]
 \caption{Choosing $\lambda$: raw $\Dr$ on validation days (mean over 10 seeds). $\lambda=0$ is uniform.}
 \label{tab:lambda}
 \centering
@@ -282,7 +265,7 @@ $S$ & $\lambda=0$ & 0.25 & 0.5 & 0.75 & 1 & Quadratic \\
 
 The selected ramp-aware schedules are $[0,60,232,603,716,1000]$ for $S=5$ and $[0,30,60,90,232,426,603,654,716,852,1000]$ for $S=10$. For $S=20$ and 25 validation selects $\lambda=0$, so the ramp-aware schedule is the uniform one. All choices were then frozen and test days evaluated once with seeds 300--309 (Table~\ref{tab:final}).
 
-\begin{table}[H]
+\begin{table}[!htb]
 \caption{Test-day $\Dr$ at equal cost (mean over 10 seeds; U uniform, A ramp-aware, Q quadratic). Intervals are paired 95\% bootstraps of the raw difference on pooled seeds, resampling whole test days; positive favours A.}
 \label{tab:final}
 \centering
@@ -312,15 +295,7 @@ We asked which denoising timesteps matter most for extreme PV ramps and whether 
 \section*{Author Contributions}
 Savva Bogdanov: denoising-trajectory analysis. Yixin Huang: data pipeline, diffusion baseline and evaluation, timestep ablation, ramp-aware schedules and final comparison. Ziteng Wang: presentation slides.
 
-\begin{thebibliography}{9}
-\bibitem{ellis} Bryan E. Ellis, Nathaniel Pearre, and Lukas G. Swan. Power ramp rates and variability of individual and aggregate photovoltaic systems using measured production data at the municipal scale. \emph{Solar Energy}, 2021.
-\bibitem{ho} Jonathan Ho, Ajay Jain, and Pieter Abbeel. Denoising diffusion probabilistic models. In \emph{Advances in Neural Information Processing Systems}, volume 33, pages 6840--6851, 2020.
-\bibitem{energydiff} Kang Li et al. EnergyDiff: Universal time-series energy data generation using diffusion models. \emph{IEEE Transactions on Smart Grid}, 16(5):4252--4265, 2025.
-\bibitem{ddim} Jiaming Song, Chenlin Meng, and Stefano Ermon. Denoising diffusion implicit models. In \emph{International Conference on Learning Representations}, 2021.
-\bibitem{watson} Daniel Watson, Jonathan Ho, Mohammad Norouzi, and William Chan. Learning to efficiently sample from diffusion probabilistic models. \emph{arXiv preprint arXiv:2106.03802}, 2021.
-\bibitem{gev} Chunyu Zhang, Xueqian Fu, Dechang Yang, Pei Zhang, and Youmin Zhang. GEV distribution-enhanced Fourier diffusion model for extreme value capture in day-ahead photovoltaic scenario generation. \emph{Applied Energy}, 409:127472, 2026.
-\bibitem{data} anikannal. Solar power generation data. Kaggle, \url{https://www.kaggle.com/datasets/anikannal/solar-power-generation-data}.
-\end{thebibliography}
+
 
 \appendix
 \section{Proofs}
@@ -332,5 +307,16 @@ Savva Bogdanov: denoising-trajectory analysis. Yixin Huang: data pipeline, diffu
 \paragraph{Proposition 3.} Write $\varsigma_j=\varsigma_{\tau_j}$ and $y_j=y_{\tau_j}$. Two base steps give $y^{\mathrm{base}}_{k-1}=y_{k+1}+(\varsigma_k-\varsigma_{k+1})g_{k+1}+(\varsigma_{k-1}-\varsigma_k)g_k$, and the single jump gives $y^{(-k)}_{k-1}=y_{k+1}+(\varsigma_{k-1}-\varsigma_{k+1})g_{k+1}$. Subtracting yields $(\varsigma_{k-1}-\varsigma_k)(g_k-g_{k+1})$, and the bound follows from the Lipschitz assumption. \qed
 
 \paragraph{Proposition 4.} Let $R^a,R^b\in\mathbb R^n$ be the pooled ramps. By the reverse triangle inequality, $\big||R^a_{(j)}-Q_{(j)}|-|R^b_{(j)}-Q_{(j)}|\big|\le|R^a_{(j)}-R^b_{(j)}|$. Hence $|\Dr^a-\Dr^b|\le m_{\mathrm t}^{-1}\sum_j|R^a_{(j)}-R^b_{(j)}|\le m_{\mathrm t}^{-1}\sum_\ell|R^a_\ell-R^b_\ell|$, since sorting is non-expansive in $\ell_1$. Applying $\big||u-m_i|-|v-m_i|\big|\le|u-v|$ entrywise completes the bound. \qed
+
+\FloatBarrier
+\begin{thebibliography}{9}
+\bibitem{ellis} Bryan E. Ellis, Nathaniel Pearre, and Lukas G. Swan. Power ramp rates and variability of individual and aggregate photovoltaic systems using measured production data at the municipal scale. \emph{Solar Energy}, 2021.
+\bibitem{ho} Jonathan Ho, Ajay Jain, and Pieter Abbeel. Denoising diffusion probabilistic models. In \emph{Advances in Neural Information Processing Systems}, volume 33, pages 6840--6851, 2020.
+\bibitem{energydiff} Kang Li et al. EnergyDiff: Universal time-series energy data generation using diffusion models. \emph{IEEE Transactions on Smart Grid}, 16(5):4252--4265, 2025.
+\bibitem{ddim} Jiaming Song, Chenlin Meng, and Stefano Ermon. Denoising diffusion implicit models. In \emph{International Conference on Learning Representations}, 2021.
+\bibitem{watson} Daniel Watson, Jonathan Ho, Mohammad Norouzi, and William Chan. Learning to efficiently sample from diffusion probabilistic models. \emph{arXiv preprint arXiv:2106.03802}, 2021.
+\bibitem{gev} Chunyu Zhang, Xueqian Fu, Dechang Yang, Pei Zhang, and Youmin Zhang. GEV distribution-enhanced Fourier diffusion model for extreme value capture in day-ahead photovoltaic scenario generation. \emph{Applied Energy}, 409:127472, 2026.
+\bibitem{data} anikannal. Solar power generation data. Kaggle, \url{https://www.kaggle.com/datasets/anikannal/solar-power-generation-data}.
+\end{thebibliography}
 
 \end{document}

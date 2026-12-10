@@ -56,7 +56,7 @@ def main():
 
 
 def plot(agg):
-    fig, axes = plt.subplots(1, 2, figsize=(7, 2.1), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(7, 1.8), sharey=True)
     for ax, kind in zip(axes, ('raw', 'anom')):
         for name, color in [('real', 'black'), ('DDIM-50', 'tab:blue'), ('DDIM-1000', 'tab:orange')]:
             g = agg[(agg.kind == kind) & (agg.dataset == name)].sort_values('hour')

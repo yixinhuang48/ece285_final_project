@@ -17,18 +17,19 @@ def block_importance():
     df = pd.read_csv(OUT / "blocks_summary.csv")
     labels = [f"{20 * b[0]}-{20 * b[-1]}" for b in BLOCKS]
     x = np.arange(len(BLOCKS))
-    fig, axes = plt.subplots(2, 1, figsize=(6.5, 4.8), sharex=True, constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(7, 2.2), sharey=True, constrained_layout=True)
     for ax, kind in zip(axes, ("raw", "anom")):
         for split, shift, name in (("val", -0.2, "Validation days"), ("train", 0.2, "Training days")):
             g = df[(df.ramps == kind) & (df.split == split)].sort_values("set")
             ax.bar(x + shift, g.importance, 0.4, yerr=g["std"], capsize=2, label=name)
         ax.axhline(0, color="black", linewidth=0.8)
         ax.set_title("Raw ramps" if kind == "raw" else "Anomalous ramps", fontsize=10)
-        ax.set_ylabel("I(B)")
-        ax.legend(fontsize=8)
+        ax.set_xticks(x, labels, rotation=60, ha="right", fontsize=6)
+        ax.set_xlabel("Timesteps removed (block)", fontsize=8)
+        ax.tick_params(axis="y", labelsize=7)
         ax.grid(axis="y", alpha=0.2)
-    axes[-1].set_xticks(x, labels, rotation=45, ha="right", fontsize=8)
-    axes[-1].set_xlabel("Timesteps removed (block)")
+    axes[0].set_ylabel("I(B)", fontsize=8)
+    axes[0].legend(fontsize=7)
     save(fig, "block_importance")
 
 
