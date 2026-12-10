@@ -25,12 +25,14 @@
 \title{Analyzing Diffusion Timestep Importance for Extreme Solar Power Events}
 \author{Savva Bogdanov, Yixin Huang, Ziteng Wang \\ University of California, San Diego \\ La Jolla, CA 92093}
 
+\hypersetup{hidelinks}
+
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Diffusion models have shown promising results for energy time-series generation, but sampling requires many sequential denoising steps. We study which denoising timesteps matter for preserving rapid and extreme variations in photovoltaic (PV) power, and whether that knowledge can guide a shorter sampling schedule. We train a lightweight 1-D diffusion model on 15-minute inverter-level data and evaluate the tail of its ramp distribution. Our baseline analysis shows that this question cannot be answered from a single tail metric: training days have a heavier ramp tail than later test days, so using fewer steps can appear to help by thinning the generated tail; deterministic DDIM diverges on part of the samples unless the denoised estimate is clipped; and a Gaussian fitted to the training windows scores better than the diffusion model on pooled ramp metrics. These findings shape how the timestep ablation must be controlled and interpreted.
-\todo{all}{Add one or two sentences with the ablation and ramp-aware schedule results.}
+Diffusion models have shown promising results for energy time-series generation, but sampling requires many sequential denoising steps. We study which denoising timesteps matter for preserving rapid and extreme variations in photovoltaic (PV) power, and whether that knowledge can guide a shorter sampling schedule. We train a lightweight 1-D diffusion model on 15-minute inverter-level data and evaluate the tail of its ramp distribution. Our baseline analysis shows that this question cannot be answered from a single tail metric: training days have a heavier ramp tail than later test days, so using fewer steps can appear to help by thinning the generated tail; deterministic DDIM diverges on part of the samples unless the denoised estimate is clipped; and a Gaussian fitted to the training windows scores better than the diffusion model on pooled ramp metrics. A block ablation shows that timesteps below $t=200$ affect the ramp tail most. A schedule built from this importance lowers test tail error from 0.263 to 0.100 at 5 steps and from 0.151 to 0.072 at 10, but a fixed quadratic schedule that ignores importance reaches 0.120 and 0.065, so most of the gain comes from placing steps at low noise.
+Code and results are available at \url{https://github.com/yixinhuang48/ece285_final_project}.
 \end{abstract}
 
 \section{Introduction}
@@ -56,7 +58,7 @@ Extreme-value-enhanced diffusion \cite{gev} & Extreme capture by changing the mo
 \end{tabular}
 \end{table}
 
-Our intended contributions are: (i) tracking how extreme-ramp statistics of the denoised estimate evolve along the reverse process; (ii) measuring the importance of blocks of timesteps for ramp fidelity with shared initial noise, supported by an exact expression for the local effect of removing a step; (iii) a ramp-aware schedule that needs no retraining, compared with uniform and fixed nonuniform schedules at equal cost; and (iv) an evaluation protocol that separates a real effect of the schedule from distribution shift, sampler divergence and weaknesses of pooled tail metrics. Item (iv) is supported by the results in Section~\ref{sec:baseline}. Items (i)--(iii) are ongoing.
+Our intended contributions are: (i) tracking how extreme-ramp statistics of the denoised estimate evolve along the reverse process; (ii) measuring the importance of blocks of timesteps for ramp fidelity with shared initial noise, supported by an exact expression for the local effect of removing a step; (iii) a ramp-aware schedule that needs no retraining, compared with uniform and fixed nonuniform schedules at equal cost; and (iv) an evaluation protocol that separates a real effect of the schedule from distribution shift, sampler divergence and weaknesses of pooled tail metrics. Section~\ref{sec:baseline} supports (iv), Section~\ref{sec:trajectory} covers (i), Section~\ref{sec:ablation} covers (ii) and Section~\ref{sec:schedules} covers (iii).
 
 \section{Method}
 \subsection{Data and Ramp Definition}
@@ -85,7 +87,7 @@ We partition $\tau^0$ into contiguous blocks because single-step effects are sec
 \begin{equation}
 p_B=(1-\lambda)\frac{|B|}{\sum_{B'}|B'|}+\lambda\frac{[I(B)]_+}{\sum_{B'}[I(B')]_+}.
 \end{equation}
-Spreading $p_B$ uniformly over the timesteps in $B$ gives a CDF $F$ on $(0,T]$, and $\tau_k=\lceil F^{-1}(k/S)\rceil$. The schedule must additionally satisfy $\tau_S=T$ and be strictly increasing. $\lambda=0$ is the uniform schedule, also used if no block has positive importance, and $\lambda$ is selected on validation days: (1) freeze initial noises and compute $\Dr(\tau^0)$; (2) compute $I(B)$ for every block from the frozen noises; (3) for each $\lambda$, build $\tau_\lambda$ and evaluate it with fresh noises; (4) return the $\tau_\lambda$ with the lowest validation discrepancy.
+Spreading $p_B$ uniformly over the timesteps in $B$ gives a CDF $F$ on $(0,T]$, and $\tau_k=\lceil F^{-1}(k/S)\rceil$. The schedule must additionally satisfy $\tau_S=T$ and be strictly increasing. $|B|$ counts the base intervals in $B$ (the last block also holds $(980,1000]$), so $\lambda=0$ is the uniform schedule, also used if no block has positive importance, and $\lambda$ is selected on validation days: (1) freeze initial noises and compute $\Dr(\tau^0)$; (2) compute $I(B)$ for every block from the frozen noises; (3) for each $\lambda$, build $\tau_\lambda$ and evaluate it with fresh noises; (4) return the $\tau_\lambda$ with the lowest validation discrepancy.
 
 \subsection{Theoretical Analysis}
 \begin{proposition}[Ramp visibility]
@@ -125,7 +127,7 @@ Daytime indices $\mathcal I$ & mean training $P/C>0.01$: indices 25--73 \\
 Model & 10 residual blocks, 64 channels, dilations 1--16, 497k parameters, clock-time channels \\
 Training & AdamW, lr $10^{-3}$ with cosine decay over 5000 steps, batch 128, EMA \\
 Checkpoint & lowest validation noise loss, checked every 250 steps (selected: step 250) \\
-Sampling & 2048 windows per run, 3 noise seeds, clipped DDIM \\
+Sampling & 2048 windows per run, clipped DDIM; 3 noise seeds (10 for ablation and schedules) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -162,18 +164,6 @@ Gaussian fit & -- & 0.015 & 0.034 & 0.006 & 0.005 & 0.060 & 0.022 \\
 \paragraph{Pre-ablation check.} Full DDPM sampling has raw $\Dr=0.050$ against test days, below the 0.075 of real validation days (anomalous: 0.046 against 0.092), so the check passes on point estimates. The window-bootstrap intervals overlap (raw: $[0.040,0.067]$ for DDPM and $[0.055,0.102]$ for validation days).
 
 \paragraph{Distribution shift confounds the step count.} The 99th raw ramp percentile is 0.97 on training days but 0.78 on validation and 0.83 on test days. As steps increase, clipped DDIM approaches the training tail: its p99 rises from 0.55 at 5 steps to 0.96 at 1000, and $\Dr$ against training days reaches 0.014. Against test days, however, $\Dr$ is lowest at 25--50 steps and worse at 1000. The best step count on later days therefore partly reflects tail thinning that offsets the shift. For this reason we also report $I(B)$ against training days.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\linewidth]{dramp_vs_steps.png}
-\caption{$\Dr$ on test days against the number of uniform clipped DDIM steps.}
-\end{figure}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\linewidth]{ramp_ccdf.png}
-\caption{Ramp exceedance probability. DDIM curves are clipped.}
-\end{figure}
 
 \paragraph{Outages and divergence.} Table~\ref{tab:setups} compares the four combinations of keeping or removing the zero-power windows and using or not using clipping; each column pair has its own model and its own test windows. Without clipping, 1.4--5.7\% of DDIM windows (windows kept) and about 7--14\% (windows removed) leave $[-1.5,1.5]$. Clipping removes all of them. Full DDPM passes the pre-ablation check only without the zero-power windows (with them: 0.101 against 0.059 for validation days). Validation days alone do not select a setup: at 50 steps, keeping the windows with clipping gives 0.076 against 0.090 for our choice, on different days.
 
@@ -224,90 +214,103 @@ Real test days & -- & -- & 11\% & 0.000 & 0.0\% & -- \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth]{generator_comparison.png}
-\caption{Randomly chosen windows. Diffusion samples include very smooth days and small night-time jitter; the Gaussian can exceed capacity.}
-\end{figure}
-
 \paragraph{Model capacity and memorization.} Validation noise loss was lowest at the first check (step 250) and rose afterwards, which reflects how little independent data 21 training days provide. The median distance from a DDPM sample to its nearest training window (0.174) matches that of real validation windows (0.175), and no sample is a near copy. This does not rule out subtler memorization.
 
 \subsection{Denoising Trajectory Analysis}
-\begin{figure}[H]
-	\centering
-	\includegraphics[width=0.85\linewidth]
-	{../results/trajectory/figures/trajectory_raw_t.pdf}
-
-	\includegraphics[width=0.85\linewidth]
-	{../results/trajectory/figures/trajectory_anom_sigma.pdf}
-	\caption{Raw ramp statistics versus diffusion timestep
-		(top) and anomalous ramp statistics versus noise level
-		(bottom). Shaded regions represent one standard deviation
-		across three seeds. Horizontal dashed lines indicate real
-		validation statistics, and vertical dotted lines indicate
-		the thresholds predicted by Proposition~1.}
-	\label{fig:trajectories}
-	\end{figure}
-
-
-The trajectories in the above figures were obtained by uniform DDIM-50 and DDIM-1000 sampling, using 2048 generated windows per seed with 3 independent seeds. We plot both the raw and anomalous ramp magnitudes with the following statistics: P95, P99, CVaR95, and CVaR99, along with real validation statistics as the reference. 
-
-All eight ramp statistics exhibit U-shaped trajectories, showing initially large ramp magnitudes in the high noise stage, then reaching minima at $t = 320-370$. At these minima, the ramp statistics are 41.9--54.7\% below the corresponding real validation statistics. The extreme ramp magnitudes recover in the low noise stage. In all plots, the final ramp statistics at the end of the reverse diffusion process exceed the real validation values by 10.6--26.3\%. In all 8 final statistics the DDIM-50 final magnitude is the closest to the validation reference magnitude.
-
-As stated above, Proposition 2 predicts monotonically increasing (or constant) CVaR as reverse diffusion progresses towards 0 using an optimal denoiser. We use the criterion $\overline{\Delta\text{CVaR}}_k < -\max(s_{\Delta,k}, 10^{-6})$ to identify violations of Proposition 2. Here, $s_{\Delta,k}$ is the sample standard
-deviation of the paired CVaR changes across the three seeds. Around 44.6--62\% of recorded CVaR transitions exhibit decreases exceeding seed-to-seed variability, depending on the statistic and sampling schedule. This could be due to imperfect denoising due to learned denoiser error, clipping, and/or discretization.
-
-The vertical dotted lines represent the P95 and P99 statistics as shown in the plots, and were obtained using $\varsigma_t = \frac{r}{\sqrt{2}}$, with thresholds as shown in the table below.
-
-\begin{table}[h]
-	\centering
-	\begin{tabular}{lrr}
-		\hline
-		Ramp statistic & Noise threshold & Timestep \\
-		\hline
-		Raw P95 & 0.3334 & 98 \\
-		Raw P99 & 0.5486 & 158 \\
-		Anomalous P95 & 0.3412 & 101 \\
-		Anomalous P99 & 0.5396 & 156 \\
-		\hline
-	\end{tabular}
-\end{table}
-The predicted thresholds occur at $t=98$--$158$, after the observed minima at $t=320$--$370$, when extreme ramp magnitudes are recovering. Whether these thresholds correspond to regions of greater timestep importance is investigated through the ablation experiments in Section~4.4.
+\label{sec:trajectory}
+We record $\hat x_0^{(t)}$ about every 10 timesteps along uniform DDIM-50 and DDIM-1000 (2048 windows, 3 seeds) and compute P95, P99, $\mathrm{CVaR}_{95}$ and $\mathrm{CVaR}_{99}$ of raw and anomalous ramps against real validation days.
 
 \begin{figure}[H]
-	\centering
-	\includegraphics[width=0.9\linewidth]
-	{../results/trajectory/figures/ramp_histograms.pdf}
-	\caption{Time-of-day distributions of the top 5\%
-		of raw and anomalous daytime ramp magnitudes.
-		Generated distributions are averaged across
-		three seeds, with shaded regions representing
-		one standard deviation.}
-	\label{fig:ramp_histograms}
+\centering
+\includegraphics[width=\linewidth]{../results/trajectory/figures/trajectory_compact.pdf}
+\caption{Raw ramp statistics of $\hat x_0^{(t)}$ against noise level $\varsigma_t$ (denoising runs left to right). Bands are one standard deviation over seeds. Anomalous ramps behave alike.}
+\label{fig:trajectories}
 \end{figure}
 
-The time-of-day histogram reveals that both DDIM-50 and DDIM-1000 model the broad midday concentration of extreme ramps, and the distributions are nearly identical. The DDIM distributions are much smoother than the real validation distribution and are more dispersed. The distributions do not meaningfully change between the raw ramps and anomalous ramps graphs. 
+All eight statistics are U-shaped. They start large at high noise, reach a minimum at $t=320$--$370$ that is 41.9--54.7\% below the validation value, recover at low noise, and finish 10.6--26.3\% above it (the early plateau at 2 is the clipping bound). DDIM-50 ends closest to validation for all eight, and the two schedules differ by a mean absolute 0.005--0.011.
 
-The mean absolute differences between the DDIM-50 and DDIM-1000 trajectories ranged from $0.00486 \leq \text{MAE} \leq 0.01067$, showing that DDIM-50 adequately preserves the trajectory behavior.
+Proposition 2 predicts that CVaR never decreases for an exact denoiser. We flag a transition when the mean CVaR change over seeds is negative by more than its standard deviation. This happens in 44.6--62\% of recorded transitions, which points to denoiser error, clipping or discretization. Proposition 1, with $r$ set to the validation P95 and P99 ramps, gives $t=98$--$158$ (raw 98 and 158, anomalous 101 and 156), in the recovery phase and well after the minimum.
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{../results/trajectory/figures/ramp_histograms.pdf}
+\caption{Time of day of the top 5\% of daytime ramps; generated curves are means over 3 seeds.}
+\label{fig:ramp_histograms}
+\end{figure}
+
+Both schedules reproduce the midday concentration of large ramps with nearly identical, much smoother distributions: generated peaks are about 5\% per interval against 12--13\% for the five validation days. Large generated ramps are not concentrated at sunrise or sunset.
 
 \subsection{Timestep Ablation}
-\todo{Ziteng}{$I(B)$ with seed spread, against validation and training days, and the Proposition 3 predictor.}
+\label{sec:ablation}
+We split positions 1--49 of the 50-step schedule into ten contiguous blocks (nine of five steps and one of four) and compute $I(B)$ with 2048 windows for 10 shared noise seeds (Figure~\ref{fig:importance}). The base $\Dr$ is 0.093 on validation and 0.056 on training days.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.74\linewidth]{../results/ablation/figures/block_importance.pdf}
+\caption{$I(B)$ of each block (positive: removal hurts). Error bars are one standard deviation over 10 seeds.}
+\label{fig:importance}
+\end{figure}
+
+\paragraph{Where the importance is.} The two lowest-noise blocks, $t=20$--$200$, have the largest effects on validation days ($+0.022\pm0.013$ and $-0.035\pm0.0004$), and the Proposition 1 region lies inside this range. The blocks at $t=320$--$600$, around the trajectory minimum, change $\Dr$ by less than 0.002. Large movement in the trajectory statistics therefore does not indicate that a step is important.
+
+\paragraph{Importance depends on the reference days.} In nine of ten blocks $I(B)$ has the opposite sign on training and validation days. Only $t=20$--$100$ hurts both ($+0.022$ and $+0.207$). This is consistent with removal mainly changing the size of the generated ramp tail: training days have a heavier tail than validation days, so the same change helps one and hurts the other. Seed spread is far smaller than most effects, so these are stable properties of the sampler and the reference set, not sampling noise.
+
+\paragraph{Effects are not additive.} We also removed each step alone (3 seeds). The five single-step effects in $t=20$--$100$ sum to $-0.081$ on validation days, while removing the five together gives $+0.022$.
+
+\paragraph{Proposition 3 predictor.} The local change $|\varsigma_{\tau_{k-1}}-\varsigma_{\tau_k}|\,\|g_k-g_{k+1}\|$ ranks $|I|$ poorly: Spearman correlation $-0.12$ over blocks (summed predictor) and $0.27$ over single steps. The predictor is largest at high noise (1.81 at $t=980$, 0.09 at $t=20$), whereas the measured effects are largest at low noise. The bound controls one update of $y$ and ignores how later steps shrink or amplify that error, so it does not replace the ablation.
 
 \subsection{Uniform and Ramp-Aware Schedules}
-\todo{Ziteng}{Describe the schedules built for $S\in\{5,10,20,25\}$, the selected $\lambda$, and a fixed nonuniform control schedule.}
-\todo{Savva}{Final test comparison with paired bootstrap intervals over windows and over days.}
-In a trial run on validation days at $S=10$, a hand-picked schedule with more steps at low noise, which uses no importance values, lowered raw $\Dr$ from 0.107 (uniform) to 0.035. Beating the uniform schedule is therefore not enough to show that $I(B)$ is informative, and the fixed nonuniform control is required.
+\label{sec:schedules}
+We build schedules for $S\in\{5,10,20,25\}$ from raw validation $I(B)$ and choose $\lambda$ per budget on validation days with new seeds (200--209). Duplicate timesteps are pushed apart and the endpoints fixed. Because any schedule with more low-noise steps might beat uniform, we add a control that uses no importance, $\tau_k=\mathrm{round}(1000(k/S)^2)$, fixed before the results.
+
+\begin{table}[H]
+\caption{Choosing $\lambda$: raw $\Dr$ on validation days (mean over 10 seeds). $\lambda=0$ is uniform.}
+\label{tab:lambda}
+\centering
+\small
+\begin{tabular}{rcccccc}
+\toprule
+$S$ & $\lambda=0$ & 0.25 & 0.5 & 0.75 & 1 & Quadratic \\
+\midrule
+5 & 0.226 & 0.095 & \textbf{0.033} & 0.101 & 0.108 & 0.058 \\
+10 & 0.105 & 0.023 & \textbf{0.018} & 0.060 & 0.146 & 0.031 \\
+20 & \textbf{0.018} & 0.056 & 0.080 & 0.067 & 0.170 & 0.099 \\
+25 & \textbf{0.034} & 0.083 & 0.093 & 0.081 & 0.212 & 0.088 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The selected ramp-aware schedules are $[0,60,232,603,716,1000]$ for $S=5$ and $[0,30,60,90,232,426,603,654,716,852,1000]$ for $S=10$. For $S=20$ and 25 validation selects $\lambda=0$, so the ramp-aware schedule is the uniform one. All choices were then frozen and test days evaluated once with seeds 300--309 (Table~\ref{tab:final}).
+
+\begin{table}[H]
+\caption{Test-day $\Dr$ at equal cost (mean over 10 seeds; U uniform, A ramp-aware, Q quadratic). Intervals are paired 95\% bootstraps of the raw difference on pooled seeds, resampling whole test days; positive favours A.}
+\label{tab:final}
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{rcccccccc}
+\toprule
+ & \multicolumn{3}{c}{Raw $\Dr$} & \multicolumn{3}{c}{Anomalous $\Dr$} & \multicolumn{2}{c}{Raw difference, day interval} \\
+$S$ & U & A & Q & U & A & Q & U$-$A & Q$-$A \\
+\midrule
+5 & 0.263 & \textbf{0.100} & 0.120 & 0.276 & \textbf{0.113} & 0.134 & [0.140, 0.172] & [0.008, 0.022] \\
+10 & 0.151 & 0.072 & \textbf{0.065} & 0.166 & 0.085 & \textbf{0.078} & [0.043, 0.085] & [$-$0.008, 0.003] \\
+20 & 0.081 & 0.081 & \textbf{0.067} & 0.094 & 0.094 & \textbf{0.057} & -- & [$-$0.051, 0.041] \\
+25 & \textbf{0.062} & \textbf{0.062} & 0.063 & 0.074 & 0.074 & \textbf{0.056} & -- & [$-$0.025, 0.034] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Analysis.} At 5 and 10 steps both nonuniform schedules cut test $\Dr$ by more than half, and the day-resampled intervals against uniform exclude zero. Ten quadratic steps (0.065) are comparable to 50 uniform steps (0.065 in Table~\ref{tab:main}) at one fifth of the cost; the 99th-percentile error at 10 steps falls from 0.146 to 0.012. The importance weighting itself adds little: it beats the control at 5 steps (day interval above zero) and not at 10. At 20 and 25 steps the three schedules are not separable on raw ramps, although the control has the lowest anomalous values there. The weighting is also fragile: $\Dr$ is not monotone in $\lambda$, and $\lambda=1$ is far worse than uniform for $S=20$ and 25. This follows from the ablation: a validation-based $I(B)$ partly measures tail-size correction, which does not transfer cleanly between sets of days.
 
 \section{Limitations}
-The data cover two plants in one country over 34 days, and 15-minute sampling misses faster changes, so the results may not generalize. The test split has only 5 days. The main setup removes windows whose zero-power stretches we cannot verify as outages, and clips the denoised estimate, both changes to the midterm plan. The model is small, overfits early, and does not beat a Gaussian baseline on pooled ramp metrics, which limits how far timestep importance measured on it can be trusted. Raw ramps include predictable sunrise and sunset changes, which is why anomalous ramps are also reported. Removing a step changes all later states, so $I(B)$ measures the combined effect.
+The data cover two plants in one country over 34 days, and 15-minute sampling misses faster changes, so the results may not generalize. The test split has only 5 days. The main setup removes windows whose zero-power stretches we cannot verify as outages, and clips the denoised estimate, both changes to the midterm plan. The model is small, overfits early, and does not beat a Gaussian baseline on pooled ramp metrics, which limits how far timestep importance measured on it can be trusted. Raw ramps include predictable sunrise and sunset changes, which is why anomalous ramps are also reported. Removing a step changes all later states, so $I(B)$ measures the combined effect. $I(B)$ and $\lambda$ come from five validation days, and only one fixed nonuniform control was tried.
 
 \section{Conclusion}
-\todo{Savva}{Summarize the trajectory, ablation and schedule findings together with the baseline findings.}
+We asked which denoising timesteps matter most for extreme PV ramps and whether they can guide shorter sampling. In this model, low-noise timesteps ($t\le200$) matter most, in line with the visibility argument of Proposition 1, while the large swings of the ramp statistics at middle noise levels have little causal effect. Moving steps toward low noise makes 5- and 10-step sampling far more faithful to the ramp tail without retraining. Measuring block importance gave only a small further gain, at 5 steps, over a simple quadratic schedule, mainly because the importance depends on which days serve as reference. A cheap local predictor did not replace the ablation. Future work should use more days, so that train and later tails can be separated from seasonal change, a stronger model that beats a Gaussian baseline, and several nonuniform controls.
 
 \section*{Author Contributions}
-Yixin Huang: data pipeline, diffusion baseline, baseline evaluation and diagnostics, final comparison code.
-\todo{Savva, Ziteng}{Describe your contributions.}
+Savva Bogdanov: denoising-trajectory analysis. Yixin Huang: data pipeline, diffusion baseline and evaluation, timestep ablation, ramp-aware schedules and final comparison. Ziteng Wang: presentation slides.
 
 \begin{thebibliography}{9}
 \bibitem{ellis} Bryan E. Ellis, Nathaniel Pearre, and Lukas G. Swan. Power ramp rates and variability of individual and aggregate photovoltaic systems using measured production data at the municipal scale. \emph{Solar Energy}, 2021.

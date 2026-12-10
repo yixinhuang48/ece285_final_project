@@ -1,0 +1,265 @@
+{
+  "config": {
+    "split": "val",
+    "ckpt": "checkpoints/no_outages.pt",
+    "clip": true,
+    "n": 2048,
+    "seeds": [
+      300,
+      301,
+      302,
+      303,
+      304,
+      305,
+      306,
+      307,
+      308,
+      309
+    ],
+    "n_boot": 1000,
+    "real_windows": 190,
+    "real_days": 5
+  },
+  "differences": [
+    {
+      "file": "control_S5.json",
+      "steps": 5,
+      "ramps": "raw",
+      "lam": null,
+      "uniform_minus_aware": 0.1671157106757164,
+      "ci95_windows": [
+        0.15675667086616157,
+        0.1687972279265523
+      ],
+      "ci95_days": [
+        0.05295589007437229,
+        0.16917453296482562
+      ]
+    },
+    {
+      "file": "control_S5.json",
+      "steps": 5,
+      "ramps": "anom",
+      "lam": null,
+      "uniform_minus_aware": 0.1677943840622902,
+      "ci95_windows": [
+        0.15680555310100316,
+        0.16920397523790598
+      ],
+      "ci95_days": [
+        0.0734101962298155,
+        0.1694860752671957
+      ]
+    },
+    {
+      "file": "ramp_aware_S5.json",
+      "steps": 5,
+      "ramps": "raw",
+      "lam": 0.5,
+      "uniform_minus_aware": 0.19277241453528404,
+      "ci95_windows": [
+        0.1668516789097339,
+        0.19960120799951256
+      ],
+      "ci95_days": [
+        0.02122521735727787,
+        0.20120514649897814
+      ]
+    },
+    {
+      "file": "ramp_aware_S5.json",
+      "steps": 5,
+      "ramps": "anom",
+      "lam": 0.5,
+      "uniform_minus_aware": 0.19283878803253174,
+      "ci95_windows": [
+        0.17175458082929254,
+        0.2000748218037188
+      ],
+      "ci95_days": [
+        0.042674978263676173,
+        0.20169953126460313
+      ]
+    },
+    {
+      "file": "control_S10.json",
+      "steps": 10,
+      "ramps": "raw",
+      "lam": null,
+      "uniform_minus_aware": 0.07716871052980423,
+      "ci95_windows": [
+        0.01693363329395652,
+        0.11856898861005902
+      ],
+      "ci95_days": [
+        -0.11661108792759478,
+        0.130984297581017
+      ]
+    },
+    {
+      "file": "control_S10.json",
+      "steps": 10,
+      "ramps": "anom",
+      "lam": null,
+      "uniform_minus_aware": 0.0892498828470707,
+      "ci95_windows": [
+        0.03394935419782996,
+        0.11651414996013046
+      ],
+      "ci95_days": [
+        -0.10668465429916978,
+        0.130795625038445
+      ]
+    },
+    {
+      "file": "ramp_aware_S10.json",
+      "steps": 10,
+      "ramps": "raw",
+      "lam": 0.5,
+      "uniform_minus_aware": 0.09116446785628796,
+      "ci95_windows": [
+        0.03318606037646532,
+        0.11065981821157038
+      ],
+      "ci95_days": [
+        -0.10000029713846743,
+        0.11543464679270983
+      ]
+    },
+    {
+      "file": "ramp_aware_S10.json",
+      "steps": 10,
+      "ramps": "anom",
+      "lam": 0.5,
+      "uniform_minus_aware": 0.09375767409801483,
+      "ci95_windows": [
+        0.04856888120993972,
+        0.10893410551361739
+      ],
+      "ci95_days": [
+        -0.0908727022819221,
+        0.11551034618169069
+      ]
+    },
+    {
+      "file": "control_S20.json",
+      "steps": 20,
+      "ramps": "raw",
+      "lam": null,
+      "uniform_minus_aware": -0.07873964309692383,
+      "ci95_windows": [
+        -0.10214546178467572,
+        -0.02815976887941361
+      ],
+      "ci95_days": [
+        -0.10282193906605244,
+        0.0832403763197362
+      ]
+    },
+    {
+      "file": "control_S20.json",
+      "steps": 20,
+      "ramps": "anom",
+      "lam": null,
+      "uniform_minus_aware": -0.059938421472907066,
+      "ci95_windows": [
+        -0.09537691376172006,
+        -0.014439359307289162
+      ],
+      "ci95_days": [
+        -0.10194351598620414,
+        0.07881448818370698
+      ]
+    },
+    {
+      "file": "ramp_aware_S20.json",
+      "steps": 20,
+      "ramps": "raw",
+      "lam": 0.0,
+      "uniform_minus_aware": 0.0,
+      "ci95_windows": [
+        0.0,
+        0.0
+      ],
+      "ci95_days": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "file": "ramp_aware_S20.json",
+      "steps": 20,
+      "ramps": "anom",
+      "lam": 0.0,
+      "uniform_minus_aware": 0.0,
+      "ci95_windows": [
+        0.0,
+        0.0
+      ],
+      "ci95_days": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "file": "control_S25.json",
+      "steps": 25,
+      "ramps": "raw",
+      "lam": null,
+      "uniform_minus_aware": -0.05411496013402939,
+      "ci95_windows": [
+        -0.05444014724344015,
+        -0.039463548688218
+      ],
+      "ci95_days": [
+        -0.054441900737583634,
+        0.04154518861323591
+      ]
+    },
+    {
+      "file": "control_S25.json",
+      "steps": 25,
+      "ramps": "anom",
+      "lam": null,
+      "uniform_minus_aware": -0.04886491596698761,
+      "ci95_windows": [
+        -0.053604725189507006,
+        -0.02510676607489586
+      ],
+      "ci95_days": [
+        -0.05373299494385719,
+        0.03789305491372942
+      ]
+    },
+    {
+      "file": "ramp_aware_S25.json",
+      "steps": 25,
+      "ramps": "raw",
+      "lam": 0.0,
+      "uniform_minus_aware": 0.0,
+      "ci95_windows": [
+        0.0,
+        0.0
+      ],
+      "ci95_days": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "file": "ramp_aware_S25.json",
+      "steps": 25,
+      "ramps": "anom",
+      "lam": 0.0,
+      "uniform_minus_aware": 0.0,
+      "ci95_windows": [
+        0.0,
+        0.0
+      ],
+      "ci95_days": [
+        0.0,
+        0.0
+      ]
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import numpy as np
 import torch
 
 from scripts.final_eval import load_schedules, paired_bootstrap
+from scripts.schedules import control_schedule, make_schedule
 from src.diffusion import SIGMA, ddim_sample, initial_noise, remove_steps, uniform_schedule
 from src.metrics import cvar, ramps, tail_w1
 
@@ -72,6 +73,24 @@ class TestCore(unittest.TestCase):
                 path.write_text(json.dumps(dict(S=2, tau=bad)))
                 with self.assertRaises(ValueError):
                     load_schedules(d)
+
+    def test_schedule_lambda_zero_is_uniform(self):
+        importance = np.linspace(-1, 1, 10)
+        for S in (5, 10, 20, 25):
+            self.assertEqual(make_schedule(importance, S, 0.0), uniform_schedule(S))
+            self.assertEqual(make_schedule(-np.ones(10), S, 1.0), uniform_schedule(S))
+
+    def test_schedule_edge_cases(self):
+        first, last = np.eye(10)[0], np.eye(10)[9]
+        middle = np.eye(10)[4]
+        spike = [0, 1, 2, 3, 1000]
+        for importance in (first, last, middle):
+            for S in (5, 10, 25):
+                for tau in (make_schedule(importance, S, 1.0), control_schedule(S)):
+                    self.assertEqual((tau[0], tau[-1], len(tau)), (0, 1000, S + 1))
+                    self.assertTrue(all(a < b for a, b in zip(tau, tau[1:])))
+        tau = make_schedule([0, 0, 1, 0], 5, 1.0, edges=spike)
+        self.assertEqual((len(tau), len(set(tau)), tau[-1]), (6, 6, 1000))
 
 
 if __name__ == "__main__":

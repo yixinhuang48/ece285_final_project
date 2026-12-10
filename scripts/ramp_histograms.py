@@ -56,7 +56,7 @@ def main():
 
 
 def plot(agg):
-    fig, axes = plt.subplots(2, 1, figsize=(6.5, 4.6), sharex=True)
+    fig, axes = plt.subplots(1, 2, figsize=(7, 2.1), sharey=True)
     for ax, kind in zip(axes, ('raw', 'anom')):
         for name, color in [('real', 'black'), ('DDIM-50', 'tab:blue'), ('DDIM-1000', 'tab:orange')]:
             g = agg[(agg.kind == kind) & (agg.dataset == name)].sort_values('hour')
@@ -74,14 +74,12 @@ def plot(agg):
                 ax.fill_between(edges, np.r_[lo, lo[-1]], np.r_[hi, hi[-1]],
                                 step='post', color=color, alpha=.15)
         ax.set_title('Raw ramps' if kind == 'raw' else 'Anomalous ramps')
-        ax.set_ylabel('Extreme ramps (%)')
+        ax.set_xlabel('Hour of day')
+        ax.set_xlim(5, 20)
+        ax.tick_params(labelsize=7)
         ax.grid(alpha=.2)
         ax.legend(fontsize=8)
-    axes[-1].set_xlabel('Time of day (interval start)')
-    axes[-1].set_xlim(0, 24)
-    axes[-1].set_xticks(np.arange(0, 25, 3))
-    axes[-1].set_xticklabels([f'{h:02d}:00' for h in range(0, 25, 3)])
-    fig.suptitle('Time-of-day distribution of top-5% ramps')
+    axes[0].set_ylabel('Extreme ramps (%)', fontsize=8)
     fig.tight_layout()
     for ext in ('png', 'pdf'):
         fig.savefig(FIGURES_DIR / f'ramp_histograms.{ext}', dpi=200, bbox_inches='tight')

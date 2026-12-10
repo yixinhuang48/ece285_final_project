@@ -4,6 +4,10 @@ Savva Bogdanov, Yixin Huang, Ziteng Wang
 
 This repo contains the baseline: data pipeline, 1-D diffusion model, DDPM and DDIM samplers, ramp metrics, uniform-schedule results and the final comparison script. The ablation and ramp-aware schedule are not implemented yet. See [docs/WORK_SPLIT.md](docs/WORK_SPLIT.md) for who does what and how.
 
+## Final results
+
+The report is [report/report.pdf](report/report.pdf). Ablation and schedule results are in [results/ablation](results/ablation/README.md), and the trajectory analysis is in [results/trajectory](results/trajectory/README.md).
+
 ## Setup
 
 ```bash

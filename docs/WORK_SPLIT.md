@@ -39,20 +39,7 @@ Limits to state in the report:
 
 The report is [report/report.tex](../report/report.tex) in the NeurIPS preprint style ([compiled PDF](../report/report.pdf)). The midterm text and the baseline results are already filled in. Red `TODO` notes mark what is missing.
 
-| Report section | Writer | Status |
-|---|---|---|
-| Abstract, 1 Introduction, 2 Related Work and Novelty | Yixin | drafted; Savva adds the final results sentence to the abstract with Ziteng |
-| 3.1 Data, 3.2 Model and sampling | Yixin | drafted |
-| 3.3 Importance and schedules, Propositions 3 and 4 | Ziteng | midterm text in place; check it against your implementation |
-| Propositions 1 and 2 | Savva | midterm text in place; check it against your analysis |
-| 4.1 Setup, 4.2 Baseline results | Yixin | drafted |
-| 4.3 Denoising trajectory analysis | Savva | drafted; comparison with `I(B)` waits for 4.4 |
-| 4.4 Timestep ablation | Ziteng | **to write** |
-| 4.5 Schedules: construction | Ziteng | **to write** |
-| 4.5 Schedules: final comparison | Savva | **to write** |
-| 5 Limitations | all | drafted; add yours |
-| 6 Conclusion | Savva | **to write** |
-| Author contributions | each | add your own |
+All report sections are written; [report.pdf](../report/report.pdf) is the submission draft. Parts B, C and D are done, with results in [trajectory](../results/trajectory/), [ablation](../results/ablation/), [schedules](../results/schedules/) and [final_test](../results/final_test/). The plan below is kept for reference.
 
 The midterm feedback asked to clarify the novelty and add more comprehensive evaluation and insightful analysis. In your sections: say how your result differs from what DDIM or schedule optimization already shows, report seed spread and day-level intervals, report more than one metric (see Table 5 in the report), and explain *why* a result happens, including null results.
 

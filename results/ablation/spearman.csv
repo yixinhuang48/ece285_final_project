@@ -1,0 +1,13 @@
+level,ramps,split,spearman
+block_sum,raw,val,-0.11515151515151513
+block_mean,raw,val,-0.11515151515151513
+single,raw,val,0.2664285714285714
+block_sum,raw,train,-0.11515151515151516
+block_mean,raw,train,-0.11515151515151516
+single,raw,train,0.2770408163265306
+block_sum,anom,val,-0.11515151515151516
+block_mean,anom,val,-0.11515151515151516
+single,anom,val,0.268469387755102
+block_sum,anom,train,-0.10303030303030304
+block_mean,anom,train,-0.10303030303030304
+single,anom,train,0.2757142857142857

@@ -166,6 +166,35 @@ def plot_trajectory(agg, real, kind, x_axis):
     )
 
     plt.close(fig)
+def plot_compact(agg, real):
+    fig, axes = plt.subplots(1, 4, figsize=(7, 2.1), constrained_layout=True)
+    for ax, metric in zip(axes, METRICS):
+        col = f"{metric}_raw"
+        for steps in SCHEDULES:
+            sub = agg[(agg["steps"] == steps) & (agg["sigma"] > 0)].sort_values("sigma", ascending=False)
+            x = sub["sigma"].to_numpy()
+            mean = sub[f"{col}_mean"].to_numpy()
+            std = sub[f"{col}_std"].to_numpy()
+            line, = ax.plot(x, mean, label=f"DDIM-{steps}", linewidth=1.3)
+            ax.fill_between(x, mean - std, mean + std, color=line.get_color(), alpha=0.2)
+        ax.axhline(real[col], color="black", linestyle="--", linewidth=1, label="Real validation")
+        for q, color in (("p95", "green"), ("p99", "purple")):
+            ax.axvline(float(real[f"{q}_raw"]) / np.sqrt(2), color=color, linestyle=":",
+                       linewidth=1.2, label=f"Prop. 1 ({q.upper()})")
+        ax.set_xscale("log")
+        ax.invert_xaxis()
+        ax.set_title(metric.upper().replace("CVAR", "CVaR"), fontsize=9)
+        ax.set_xlabel("Noise level", fontsize=8)
+        ax.tick_params(labelsize=7)
+        ax.grid(alpha=0.2)
+    axes[0].set_ylabel("Raw ramp magnitude", fontsize=8)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncols=5,
+               fontsize=7)
+    for ext in ("png", "pdf"):
+        fig.savefig(FIGURES_DIR / f"trajectory_compact.{ext}", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main():
     FIGURES_DIR.mkdir(
         parents=True,
@@ -198,6 +227,8 @@ def main():
         RESULTS_DIR / "trajectory_summary.csv",
         index=False,
     )
+
+    plot_compact(agg, real)
 
     for kind in ["raw", "anom"]:
         for x_axis in ["t", "sigma"]:
